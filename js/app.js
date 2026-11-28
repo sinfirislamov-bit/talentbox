@@ -8,7 +8,9 @@ const ERR_RU = {
   'auth/user-disabled': 'Учётная запись отключена.',
   'auth/too-many-requests': 'Слишком много попыток. Подождите несколько минут.',
   'auth/network-request-failed': 'Нет связи с сервером. Проверьте интернет.',
-  'auth/missing-password': 'Введите пароль.'
+  'auth/missing-password': 'Введите пароль.',
+  'auth/configuration-not-found': 'Вход по email и паролю ещё не включён в Firebase (Authentication → Sign-in method).',
+  'auth/operation-not-allowed': 'Вход по email и паролю выключен в Firebase.'
 };
 const configured = Object.values(firebaseConfig).every(Boolean);
 
