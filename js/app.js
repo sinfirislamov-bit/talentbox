@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=4';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=4';
+import { firebaseConfig } from './config.js?v=5';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,7 +38,8 @@ const S = { view: 'today', data: [], loaded: false, sel: null, ptab: 'sem', hist
 
 function loadNames() { try { return JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); } catch { return {}; } }
 function saveNames(map) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(map)); } catch { /* хранилище недоступно */ } }
-const label = e => e.kind === 'vacancy' ? 'Вакансия' : (S.showNames && S.names[e.code]) || e.code;
+const nameOf = e => e.name || S.names[e.code] || '';
+const label = e => e.kind === 'vacancy' ? 'Вакансия' : (S.showNames && nameOf(e)) || e.code;
 const canEdit = () => ['admin', 'hrbp', 'director'].includes(profile?.role);
 
 function show(id) { for (const s of ['login', 'noAccess', 'app']) $(s).hidden = s !== id; }
@@ -140,7 +141,7 @@ function go(view) {
 
 function render() {
   const [t, sub] = VIEWS[S.view];
-  const hasNames = Object.keys(S.names).length > 0;
+  const hasNames = Object.keys(S.names).length > 0 || S.data.some(e => e.name);
   const head = `<div class="headrow"><div class="head">${esc(t)}<span>${esc(sub)}</span></div>
     ${hasNames && S.view !== 'import' ? `<label class="switch"><input type="checkbox" data-act="names" ${S.showNames ? 'checked' : ''}> показывать ФИО</label>` : ''}</div>`;
   let body;
@@ -316,7 +317,7 @@ function renderPanel() {
       <div class="checks">${[['talkChecked', 'Обратная связь проведена'], ['planChecked', 'План согласован'], ['startedChecked', 'Действия начаты'], ['followChecked', 'Прогресс проверен'], ['pip', 'PIP назначен'], ['pool', 'Development pool']].map(([k, l]) => `<label><input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''} ${dis}> ${l}</label>`).join('')}</div>
       ${canEdit() ? '<button class="btn" type="submit">Сохранить план</button>' : ''}</form>`;
   }
-  el.innerHTML = `<div class="ph"><div><div class="pn">${esc(label(e))}</div><small>${esc(e.role)} · ${esc(e.store)}${e.dept ? ' · ' + esc(e.dept) : ''}${S.showNames && S.names[e.code] ? ' · ' + esc(e.code) : ''}</small></div>${gate}<button class="x" data-act="close" aria-label="Закрыть">✕</button></div>
+  el.innerHTML = `<div class="ph"><div><div class="pn">${esc(label(e))}</div><small>${esc(e.role)} · ${esc(e.store)}${e.dept ? ' · ' + esc(e.dept) : ''}${S.showNames && nameOf(e) ? ' · ' + esc(e.code) : ''}</small></div>${gate}<button class="x" data-act="close" aria-label="Закрыть">✕</button></div>
     <div class="pills small">${tabs.map(([k, l]) => `<button class="pillbtn ${S.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div>${body}`;
 }
 
@@ -366,8 +367,9 @@ function vImport() {
     <div class="facts">${[[r.semPeople, 'сотрудников в семафоре'], [r.vacancies, 'вакансий'], [r.tmRows, 'оценок 9box'], [r.matched, 'сопоставлено по ФИО'], [I.changes ?? '…', 'смен статуса к записи в историю'], [I.newCount ?? '…', 'новых записей']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
     ${r.semOnly.length ? `<details><summary>Есть в семафоре, нет в 9box: ${r.semOnly.length}</summary><p class="foot">${r.semOnly.map(esc).join(', ')}</p></details>` : ''}
     ${r.tmOnly.length ? `<details><summary>Есть в 9box, нет в семафоре: ${r.tmOnly.length}</summary><p class="foot">${r.tmOnly.map(esc).join(', ')}</p></details>` : ''}
-    <p class="foot">ФИО видны только здесь и останутся в этом браузере. В облако уйдут коды, статусы, оценки и Next Me.</p>
+    <p class="foot">В облако уйдут ФИО, статусы, оценки и Next Me. Каждый пользователь увидит только сотрудников своих магазинов.</p>
     <button class="btn" data-act="upload" ${I.busy ? 'disabled' : ''}>${I.busy ? 'Загружаю…' : 'Загрузить в облако'}</button></div>` : ''}
+  ${S.data.some(e => e.name) ? `<div class="card glass report"><b>ФИО в облаке: ${S.data.filter(e => e.name).length}</b><p class="foot">Если хранение ФИО в Firebase не согласуют, удалите их отсюда. Коды, статусы, оценки и история останутся; имена сохранятся только в этом браузере.</p><button class="btn ghost" data-act="wipeNames">Удалить ФИО из облака</button></div>` : ''}
   <p class="foot" style="margin:12px 8px 0">Можно загрузить один файл или оба. Повторная загрузка обновляет данные; смены статуса семафора автоматически попадают в историю.</p>`;
 }
 
@@ -413,6 +415,7 @@ async function upload() {
     for (const r of I.ds.records) {
       const ref = fb.doc(db, 'employees', r.code);
       const data = { code: r.code, kind: r.kind, store: r.store, region: r.region, role: r.role, updatedAt: fb.serverTimestamp() };
+      if (r.name) data.name = r.name;
       if (r.dept || !have.has(r.code)) data.dept = r.dept;
       if (r.sem) data.sem = r.sem;
       if (r.tm) data.tm = r.tm;
@@ -438,6 +441,18 @@ async function upload() {
   } catch (err) { I.busy = false; I.error = 'Ошибка загрузки: ' + (err.code || err.message); render(); }
 }
 
+async function wipeNames() {
+  const L = S.data.filter(e => e.name);
+  if (!L.length || !confirmWipe()) return;
+  const names = { ...S.names }; L.forEach(e => { names[e.code] = e.name; }); S.names = names; saveNames(names);
+  try {
+    for (let i = 0; i < L.length; i += 400) { const b = fb.writeBatch(db); L.slice(i, i + 400).forEach(e => b.update(fb.doc(db, 'employees', e.code), { name: fb.deleteField() })); await b.commit(); }
+    L.forEach(e => delete e.name); toast('ФИО удалены из облака: ' + L.length); render();
+  } catch (err) { toast('Не удалось удалить: ' + (err.code || err.message)); }
+}
+let wipeArmed = 0;
+function confirmWipe() { if (Date.now() - wipeArmed < 5000) return true; wipeArmed = Date.now(); toast('Нажмите ещё раз в течение 5 секунд, чтобы удалить ФИО из облака'); return false; }
+
 // ---------------- События ----------------
 document.addEventListener('click', ev => {
   const t = ev.target.closest('[data-open],[data-go],[data-act],[data-quad],[data-store],[data-mode],[data-ptab]');
@@ -452,6 +467,7 @@ document.addEventListener('click', ev => {
   if (t.dataset.act === 'reset') { S.f = { q: '', region: '', store: '', role: '', quad: '', sem: '' }; return render(); }
   if (t.dataset.act === 'csv') return exportCsv();
   if (t.dataset.act === 'upload') return upload();
+  if (t.dataset.act === 'wipeNames') return wipeNames();
 });
 $('scrim').addEventListener('click', () => { S.sel = null; renderPanel(); });
 document.addEventListener('keydown', ev => {
