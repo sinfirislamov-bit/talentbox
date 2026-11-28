@@ -36,7 +36,7 @@ async function onUser(user) {
   if (!user) { profile = null; show('login'); return; }
   try {
     const snap = await fb.getDoc(fb.doc(db, 'users', user.uid));
-    if (!snap.exists() || !snap.data().role) { $('noAccessEmail').textContent = user.email; show('noAccess'); return; }
+    if (!snap.exists() || !snap.data().role) { $('noAccessEmail').textContent = user.email; $('noAccessUid').value = user.uid; show('noAccess'); return; }
     profile = { uid: user.uid, email: user.email, ...snap.data() };
     startApp();
   } catch (e) { msg('Не удалось загрузить профиль: ' + (e.code || e.message)); show('login'); }
@@ -57,6 +57,7 @@ $('resetBtn').addEventListener('click', async () => {
   catch (e) { msg(ERR_RU[e.code] || 'Не удалось отправить письмо: ' + e.code); }
 });
 
+$('recheckBtn').addEventListener('click', () => auth.currentUser && onUser(auth.currentUser));
 document.querySelectorAll('[data-logout]').forEach(b => b.addEventListener('click', () => fb.signOut(auth)));
 
 // ---- Приложение после входа ----
