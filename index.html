@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Talentbox</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="blob a" aria-hidden="true"></div>
+<div class="blob b" aria-hidden="true"></div>
+
+<!-- Экран входа: единственное, что видно без авторизации -->
+<main id="login" class="login-wrap">
+  <form id="loginForm" class="login glass" novalidate>
+    <div class="brand">Talentbox</div>
+    <h1>Вход<span>семафор и Talent Review</span></h1>
+    <div id="setupMsg" class="msg warn" hidden>Firebase ещё не подключён: заполните js/config.js.</div>
+    <label class="field"><span>Email</span><input id="email" type="email" autocomplete="username" required></label>
+    <label class="field"><span>Пароль</span><input id="password" type="password" autocomplete="current-password" required></label>
+    <div id="loginMsg" class="msg" role="alert" hidden></div>
+    <button id="loginBtn" class="btn" type="submit">Войти</button>
+    <button id="resetBtn" class="link" type="button">Забыли пароль?</button>
+    <p class="foot">Доступ выдаёт администратор. Самостоятельной регистрации нет.</p>
+  </form>
+</main>
+
+<!-- Нет роли в users/{uid} -->
+<main id="noAccess" class="login-wrap" hidden>
+  <div class="login glass">
+    <div class="brand">Talentbox</div>
+    <h1>Доступ не выдан<span id="noAccessEmail"></span></h1>
+    <p class="foot">Вход выполнен, но администратор ещё не назначил вам роль и магазины.</p>
+    <button class="btn ghost" type="button" data-logout>Выйти</button>
+  </div>
+</main>
+
+<!-- Приложение -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <div class="me"><div id="avatar" class="avatar"></div><span id="meLine"></span></div>
+    <nav class="nav" id="nav" aria-label="Разделы">
+      <button data-view="today">Сегодня</button>
+      <button data-view="semafor">Семафор</button>
+      <button data-view="stores">Магазины</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button data-view="ninebox">9-box</button>
+      <button data-view="people">Сотрудники</button>
+      <button data-view="next">Next Me</button>
+      <button data-view="cycle">Между циклами</button>
+      <button data-view="import" data-admin hidden>Загрузка</button>
+    </nav>
+    <button class="btn ghost" style="min-height:40px;padding:0 16px" type="button" data-logout>Выйти</button>
+  </header>
+  <section id="view" aria-live="polite"></section>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

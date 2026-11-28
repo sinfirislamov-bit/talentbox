@@ -1,0 +1,48 @@
+:root{--ink:#2b2a27;--ink2:#4f4e48;--ink3:#6b6961;--paper:#f4f3ee;--rust:#9a4a2c;--glass:rgba(244,244,238,.64);--glass-b:rgba(255,255,255,.85)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:'Medeo Sans',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;color:var(--ink);background:linear-gradient(180deg,#e6ecee 0%,#f0f0ea 38%,#e2e4d6 100%);min-height:100vh;position:relative;overflow-x:hidden}
+.blob{position:fixed;border-radius:50%;pointer-events:none;z-index:0}
+.blob.a{right:-120px;top:60px;width:520px;height:520px;background:#bfe6da;filter:blur(110px);opacity:.7}
+.blob.b{left:-140px;top:560px;width:480px;height:480px;background:#f6cdbd;filter:blur(110px);opacity:.6}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.glass{background:var(--glass);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid var(--glass-b);box-shadow:0 10px 30px rgba(70,75,55,.08)}
+
+/* Вход */
+.login-wrap{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login{width:100%;max-width:400px;border-radius:32px;padding:32px 28px;display:flex;flex-direction:column;gap:16px}
+.brand{font-size:22px;font-weight:800;letter-spacing:.04em}
+.login h1{margin:0;font-size:26px;font-weight:500;letter-spacing:-.02em;line-height:1.2}
+.login h1 span{display:block;color:var(--ink3)}
+.field{display:flex;flex-direction:column;gap:4px;background:rgba(255,255,255,.8);border-radius:18px;padding:10px 16px 8px}
+.field span{font-size:12px;color:var(--ink2)}
+.field input{border:0;outline:none;background:transparent;font-size:16px;height:30px;padding:0}
+.btn{min-height:48px;border:0;border-radius:18px;background:var(--ink);color:var(--paper);font-size:15px;font-weight:500;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:rgba(255,255,255,.88);color:var(--ink)}
+.link{background:none;border:0;padding:6px 0;font-size:14px;color:var(--ink2);text-decoration:underline;cursor:pointer;align-self:flex-start}
+.msg{font-size:13px;line-height:1.4;border-radius:14px;padding:10px 14px}
+.msg.err{background:#f2cfc1;color:#8a3c22}
+.msg.ok{background:#d9ece3;color:#2c5b49}
+.msg.warn{background:#f3dfb4;color:#6e4f12}
+.foot{font-size:12px;color:var(--ink3);line-height:1.4}
+
+/* Приложение */
+.app{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:24px 40px 64px;display:flex;flex-direction:column;gap:20px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.me{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--ink2)}
+.avatar{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.9);box-shadow:0 4px 14px rgba(70,75,55,.1);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--ink)}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.9);box-shadow:0 10px 30px rgba(70,75,55,.12)}
+.nav button{min-height:44px;padding:0 15px;border:0;border-radius:999px;background:transparent;color:var(--ink2);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.nav button[aria-current="page"]{background:var(--ink);color:var(--paper)}
+.nav .sep{width:1px;height:22px;background:rgba(43,42,39,.15);margin:0 6px}
+.head{padding:0 8px;font-size:28px;font-weight:500;letter-spacing:-.02em;line-height:1.2}
+.head span{display:block;color:var(--ink3)}
+.card{border-radius:22px;padding:18px 20px}
+.drops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.drop{border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:8px;border:1.5px dashed rgba(43,42,39,.25);background:rgba(255,255,255,.45)}
+.drop b{font-size:17px;font-weight:500}
+.drop small{font-size:13px;color:var(--ink2);line-height:1.4}
+.pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(43,42,39,.07);color:var(--ink2)}
+@media(max-width:760px){.app{padding:16px 14px 40px}.drops{grid-template-columns:1fr}.head{font-size:22px}}

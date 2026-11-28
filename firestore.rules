@@ -1,0 +1,47 @@
+rules_version = '2';
+// Роли хранятся в users/{uid}: { role: 'admin'|'hrbp'|'director'|'viewer', stores: ['KAZ ALM Mega', ...], email }
+// В облаке нет ФИО: сотрудники хранятся под кодами (employees/{code}).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() { return signedIn() && me().role == 'admin'; }
+    function canEditRole() { return signedIn() && me().role in ['admin', 'hrbp', 'director']; }
+    function storeAllowed(store) { return isAdmin() || store in me().stores; }
+
+    // Пользователи: каждый читает свою запись, управляет только админ
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // Сотрудники (коды), статусы семафора, 9-box: видно только по своим магазинам
+    match /employees/{code} {
+      allow read: if signedIn() && storeAllowed(resource.data.store);
+      allow create, delete: if isAdmin();
+      allow update: if canEditRole() && storeAllowed(resource.data.store)
+                    && request.resource.data.store == resource.data.store;
+
+      // История статусов: только добавление, без правки и удаления
+      match /history/{entry} {
+        allow read: if signedIn() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store);
+        allow create: if canEditRole() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store)
+                      && request.resource.data.by == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // План «Между циклами»
+    match /plans/{code} {
+      allow read: if signedIn() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store);
+      allow write: if canEditRole() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store);
+    }
+
+    // Журнал загрузок Excel (без ФИО)
+    match /imports/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+  }
+}

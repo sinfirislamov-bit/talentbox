@@ -1,0 +1,9 @@
+# Никаких данных сотрудников в репозитории
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+backup*.json
+data/
+.DS_Store
+node_modules/
