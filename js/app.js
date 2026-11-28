@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=6';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=6';
+import { firebaseConfig } from './config.js?v=7';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=7';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -135,7 +135,7 @@ async function startApp() {
 
 function go(view) {
   if (view === 'import' && profile.role !== 'admin') view = 'today';
-  S.view = view; history.replaceState(null, '', '#' + view);
+  S.view = view; S.animate = true; history.replaceState(null, '', '#' + view);
   document.querySelectorAll('#nav [data-view]').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   render();
 }
@@ -149,7 +149,16 @@ function render() {
   if (!S.data.length && S.view !== 'import') body = `<div class="card glass"><span class="pill">нет данных</span><p class="foot" style="margin:10px 0 0">${profile.role === 'admin' ? 'Загрузите семафор и 9box в разделе «Загрузка».' : 'Администратор ещё не загрузил данные по вашим магазинам.'}</p></div>`;
   else body = ({ today: vToday, semafor: vSemafor, stores: vStores, ninebox: vNinebox, people: vPeople, next: vNext, cycle: vCycle, import: vImport })[S.view]();
   $('view').innerHTML = head + body;
+  if (S.animate) { S.animate = false; staggerIn($('view')); }
   renderPanel();
+}
+
+// Каскадное появление карточек и строк, как в прототипе: только при смене экрана
+const ENTER_SEL = '.headrow, .filters, .stat, .glass, .row, .cell, .pills';
+function staggerIn(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  [...root.querySelectorAll(ENTER_SEL)].filter(el => !el.parentElement.closest('.enter-group')).slice(0, 40)
+    .forEach((el, i) => { el.style.setProperty('--d', Math.min(i * 45, 650) + 'ms'); el.classList.add(el.matches('.glass:not(.row), .stat, .cell') ? 'enter-card' : 'enter-row'); });
 }
 
 // --- общие куски ---

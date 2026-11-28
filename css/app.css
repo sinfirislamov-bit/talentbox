@@ -131,3 +131,39 @@ details summary{cursor:pointer;font-size:13px;color:var(--ink2)}
 .timeline span{display:flex;flex-direction:column;gap:2px;font-size:13px}.timeline small{font-size:12px;color:var(--ink3)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);top:20px;z-index:30;background:var(--ink);color:var(--paper);border-radius:999px;padding:12px 20px;font-size:14px;font-weight:500;box-shadow:0 10px 30px rgba(43,42,39,.25)}
 @media(max-width:1000px){.grid3,.cards2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.rows>button{grid-template-columns:1fr auto}.rows .pos{display:none}}
+
+/* ---- анимации (как в прототипе) ---- */
+@keyframes tbCard { from { opacity: 0; transform: translateY(12px) scale(.96) } to { opacity: 1; transform: none } }
+@keyframes tbRow { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes tbFade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes tbPanel { from { opacity: .4; transform: translateX(104%) } to { opacity: 1; transform: none } }
+@keyframes tbToast { from { opacity: 0; transform: translateX(-50%) translateY(-14px) } to { opacity: 1; transform: translateX(-50%) } }
+@keyframes tbBlobA { 0%,100% { transform: translate(0,0) scale(1) } 33% { transform: translate(-34px,-26px) scale(1.14) } 66% { transform: translate(18px,22px) scale(.94) } }
+@keyframes tbBlobB { 0%,100% { transform: translate(0,0) scale(1) } 33% { transform: translate(34px,-26px) scale(1.14) } 66% { transform: translate(-18px,22px) scale(.94) } }
+@keyframes tbGlow { from { transform: scale(.92) rotate(0deg); opacity: .75 } to { transform: scale(1.14) rotate(18deg); opacity: 1 } }
+
+.blob.a { animation: tbBlobA 15s ease-in-out infinite }
+.blob.b { animation: tbBlobB 21s ease-in-out infinite }
+.enter-card { animation: tbCard .46s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards }
+.enter-row { animation: tbRow .32s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards }
+.login { animation: tbCard .5s cubic-bezier(.2,.8,.2,1) backwards }
+.panel { animation: tbPanel .42s cubic-bezier(.2,.8,.2,1) }
+.scrim { animation: tbFade .24s ease-out }
+.toast { animation: tbToast .32s cubic-bezier(.2,.8,.2,1) }
+
+/* светящееся пятно в больших карточках */
+.hero { position: relative; overflow: hidden }
+.hero::after { content: ''; position: absolute; right: 10px; top: 8px; width: 44px; height: 44px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 45%, #e3a48c 0 38%, transparent 60%), radial-gradient(circle at 70% 30%, #f0d9a8 0 30%, transparent 55%);
+  filter: blur(8px); animation: tbGlow 3.4s ease-in-out infinite alternate }
+.hero > * { position: relative; z-index: 1 }
+
+/* отклик на нажатие */
+.row, .cell, .scard, .ncard, .pillbtn, .btn, .list > button, .rows > button { transition: transform .15s ease, background-color .2s ease, box-shadow .2s ease }
+.row:active, .cell:active, .scard:active, .ncard:active, .rows > button:active { transform: scale(.985) }
+.btn:active, .pillbtn:active { transform: scale(.98) }
+.nav button { transition: background-color .25s ease, color .25s ease }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}
