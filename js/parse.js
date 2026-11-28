@@ -2,7 +2,9 @@
 // поэтому одинаково запускается в браузере и в тестах на Node.
 
 export const QUADS = [['Загадка', 'Растущая звезда', 'Звезда'], ['Дилемма', 'Основа команды', 'Высокоэффективный'], ['Неэффективный', 'Эффективный', 'Профи']];
-export const SEM_CODES = ['V', 'O', 'T', 'S', 'P', 'CA', 'N'];
+export const SEM_CODES = ['V', 'O', 'T', 'S', 'P', 'CA', 'N', 'X'];
+// Слова, которыми статус могут написать в Excel вместо кода
+const STATUS_WORDS = { 'уволен': 'X', 'уволена': 'X', 'уволен(а)': 'X', 'fired': 'X', 'dismissed': 'X', 'terminated': 'X', 'left': 'X' };
 
 // Одинаковые магазины в разных файлах называются по-разному
 const STORE_ALIASES = {
@@ -71,7 +73,7 @@ export function parseSemaphore(sheets) {
     if (!store) continue;
     const rawName = norm(r[col.name]);
     const vacancy = !rawName || low(rawName) === 'vacancy' || low(rawName) === 'вакансия';
-    let status = norm(r[col.status]).toUpperCase();
+    let status = STATUS_WORDS[low(r[col.status])] || norm(r[col.status]).toUpperCase();
     if (!SEM_CODES.includes(status)) status = vacancy ? 'V' : '';
     const dept = norm(r[col.dept]), position = norm(r[col.position]);
     const slot = `${low(store)}|${low(dept)}|${low(position)}`;

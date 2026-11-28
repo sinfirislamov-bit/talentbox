@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=5';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=5';
+import { firebaseConfig } from './config.js?v=6';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=6';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,7 +17,7 @@ const ERR_RU = {
 const ST = {
   V: ['Вакансия', '#f3dfb4', '#6e4f12', '#e9c77f'], O: ['Онбординг', '#dce8f2', '#2f4a63', '#9fbfda'], T: ['Обучение', '#e6eef6', '#2f4a63', '#c6dcea'],
   S: ['Готов к переходу', '#cfe6dc', '#1f5a47', '#5fa88f'], P: ['Продуктивен', '#d9ece3', '#2c5b49', '#a3d0bf'], CA: ['Вмешательство', '#f2cfc1', '#8a3c22', '#e3a48c'],
-  N: ['Норминг', '#eadcec', '#5b3a60', '#c9a9cc']
+  N: ['Норминг', '#eadcec', '#5b3a60', '#c9a9cc'], X: ['Уволен', '#e4e2dc', '#4f4e48', '#8a877d']
 };
 const NONE = ['не задан', 'rgba(43,42,39,.07)', '#6b6961', 'rgba(43,42,39,.22)'];
 const ZONE = [['y', 'g', 'g'], ['r', 'y', 'g'], ['r', 'r', 'y']];
@@ -106,9 +106,10 @@ const planOf = e => e.plan || {};
 const overdue = e => { const p = planOf(e); return !!p.followUp && p.status !== 'Завершено' && p.followUp < today(); };
 function cat(e) { const p = planOf(e); return { gate: !!e.tm && !e.tm.gate, red: !!e.tm && RED.has(e.tm.quad), hipo: e.tm?.pot === 'В', next: !!(e.next && (e.next.target || e.next.advice)), pip: !!p.pip, pool: !!p.pool, ca: curSem(e) === 'CA' }; }
 
+const active = e => curSem(e) !== 'X';
 function filtered(list = S.data.filter(e => e.kind === 'person')) {
   const f = S.f, q = f.q.toLowerCase();
-  return list.filter(e => (!f.region || e.region === f.region) && (!f.store || e.store === f.store) && (!f.role || e.role === f.role)
+  return list.filter(e => (f.sem === 'X' || active(e)) && (!f.region || e.region === f.region) && (!f.store || e.store === f.store) && (!f.role || e.role === f.role)
     && (!f.quad || e.tm?.quad === f.quad) && (!f.sem || (f.sem === '—' ? !curSem(e) : curSem(e) === f.sem))
     && (!q || [label(e), e.code, e.store, e.role, e.tm?.quad, e.region].join(' ').toLowerCase().includes(q)));
 }
@@ -189,8 +190,8 @@ function table(list, tall) {
 
 // --- экраны ---
 function vToday() {
-  const P = S.data.filter(e => e.kind === 'person'), V = S.data.filter(e => curSem(e) === 'V');
-  const pos = S.data.filter(e => e.sem).length, deficit = pos ? Math.round(V.length / pos * 100) : 0;
+  const P = S.data.filter(e => e.kind === 'person' && active(e)), V = S.data.filter(e => curSem(e) === 'V');
+  const pos = S.data.filter(e => e.sem && active(e)).length, deficit = pos ? Math.round(V.length / pos * 100) : 0;
   const urgent = [...S.data.filter(e => curSem(e) === 'CA'), ...V.filter(e => daysSince(e.sem?.date) > 60), ...P.filter(overdue)];
   const tmP = P.filter(e => e.tm);
   return `<div class="grid3">
@@ -198,7 +199,7 @@ function vToday() {
       ${urgent.length ? urgent.slice(0, 12).map(e => `<button class="row glass" data-open="${esc(e.code)}">${dot(curSem(e))}<span class="grow"><b>${esc(label(e))}</b><small>${esc(e.store)} · ${esc(e.role)}${e.sem?.action ? ' · ' + esc(e.sem.action) : ''}</small></span><span class="meta">${curSem(e) === 'V' ? esc(daysSince(e.sem.date)) + ' дн' : overdue(e) && curSem(e) !== 'CA' ? 'сверка' : esc(curSem(e))}</span></button>`).join('') : '<p class="foot">Срочного нет.</p>'}
     </section>
     <section><div class="lbl">Семафор</div>
-      <div class="hero glass"><div class="ht">Дефицит по сети</div><div class="hn"><span>Позиций <b>${pos}</b></span><span>Вакансий <b>${V.length}</b></span><em>${deficit}<i>%</i></em></div>${segbar(S.data.filter(e => e.sem))}</div>
+      <div class="hero glass"><div class="ht">Дефицит по сети</div><div class="hn"><span>Позиций <b>${pos}</b></span><span>Вакансий <b>${V.length}</b></span><em>${deficit}<i>%</i></em></div>${segbar(S.data.filter(e => e.sem && active(e)))}</div>
       <button class="btn ghost" data-go="semafor">Открыть семафор</button>
     </section>
     <section><div class="lbl">Таланты</div>
@@ -224,8 +225,8 @@ function vSemafor() {
   const stores = uniq(S.data.filter(e => e.sem).map(e => e.store));
   const V = S.data.filter(e => curSem(e) === 'V').sort((a, b) => (daysSince(b.sem.date) || 0) - (daysSince(a.sem.date) || 0));
   return `<div class="split"><section class="cards2">${stores.map(st => {
-    const L = S.data.filter(e => e.store === st && e.sem), v = L.filter(e => curSem(e) === 'V').length;
-    return `<button class="scard glass" data-store="${esc(st)}"><span class="sh"><b>${esc(st)}</b><em>${L.length ? Math.round(v / L.length * 100) : 0}<i>%</i></em></span><small>${L.length} позиций · ${v} вакансий · дефицит</small>${segbar(L)}</button>`;
+    const L = S.data.filter(e => e.store === st && e.sem && active(e)), v = L.filter(e => curSem(e) === 'V').length, x = S.data.filter(e => e.store === st && curSem(e) === 'X').length;
+    return `<button class="scard glass" data-store="${esc(st)}"><span class="sh"><b>${esc(st)}</b><em>${L.length ? Math.round(v / L.length * 100) : 0}<i>%</i></em></span><small>${L.length} позиций · ${v} вакансий${x ? ' · уволено ' + x : ''} · дефицит</small>${segbar(L)}</button>`;
   }).join('')}</section>
   <aside class="side"><div class="lbl">Вакансии по сроку</div>${V.map(e => `<button class="row glass" data-open="${esc(e.code)}">${dot('V')}<span class="grow"><b>${esc(e.role)}</b><small>${esc(e.store)} · ${esc(e.dept)}${e.sem.comment ? ' · ' + esc(e.sem.comment) : ''}</small></span><span class="meta ${daysSince(e.sem.date) > 60 ? 'rust' : ''}">${e.sem.date ? esc(daysSince(e.sem.date)) + ' дн' : 'нет даты'}</span></button>`).join('') || '<p class="foot">Вакансий нет.</p>'}
     <div class="lbl" style="margin-top:14px">Что значат статусы</div><div class="list glass">${SEM_CODES.map(k => `<div><span>${dot(k)}<b>${k}</b> ${esc(ST[k][0])}</span></div>`).join('')}</div></aside></div>`;
@@ -240,7 +241,8 @@ function vStores() {
   depts.sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
   return `<div class="pills">${stores.map(st => `<button class="pillbtn ${st === S.store ? 'on' : ''}" data-store="${esc(st)}">${esc(st)}</button>`).join('')}</div>
     <div class="matrix">${depts.map(d => { const items = L.filter(e => (e.dept || 'Без отдела') === d);
-      return `<div class="dept"><div class="lbl"><span>${esc(d)}</span><span>${items.length}</span></div><div class="list glass rows">${items.map(e => `<button data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm ${e.kind === 'vacancy' ? 'muted' : ''}">${esc(label(e))}</span><span class="pos">${esc(e.role)}${e.sem?.action || e.sem?.comment ? `<small>${esc(e.sem.action || e.sem.comment)}</small>` : ''}</span>${chip(curSem(e))}</button>`).join('')}</div></div>`; }).join('')}</div>`;
+      items.sort((a, b) => (curSem(a) === 'X') - (curSem(b) === 'X'));
+      return `<div class="dept"><div class="lbl"><span>${esc(d)}</span><span>${items.length}</span></div><div class="list glass rows">${items.map(e => `<button data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm ${e.kind === 'vacancy' || curSem(e) === 'X' ? 'muted' : ''}">${esc(label(e))}</span><span class="pos">${esc(e.role)}${e.sem?.action || e.sem?.comment ? `<small>${esc(e.sem.action || e.sem.comment)}</small>` : ''}</span>${chip(curSem(e))}</button>`).join('')}</div></div>`; }).join('')}</div>`;
 }
 
 function vNinebox() {
