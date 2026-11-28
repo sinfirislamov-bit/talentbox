@@ -1,13 +1,14 @@
 rules_version = '2';
-// Роли хранятся в users/{uid}: { role: 'admin'|'hrbp'|'director'|'viewer', stores: ['KAZ ALM Mega', ...], email }
-// В облаке нет ФИО: сотрудники хранятся под кодами (employees/{code}).
+// Роли: users/{uid} = { role: 'admin'|'hrbp'|'director'|'viewer', stores: ['KAZ ALM Mega', ...], email }
+// В облаке нет ФИО: сотрудники и вакансии хранятся под кодами (employees/{code}).
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
     function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
     function isAdmin() { return signedIn() && me().role == 'admin'; }
-    function canEditRole() { return signedIn() && me().role in ['admin', 'hrbp', 'director']; }
+    function canEdit() { return signedIn() && me().role in ['admin', 'hrbp', 'director']; }
     function storeAllowed(store) { return isAdmin() || store in me().stores; }
+    function empStore(code) { return get(/databases/$(db)/documents/employees/$(code)).data.store; }
 
     // Пользователи: каждый читает свою запись, управляет только админ
     match /users/{uid} {
@@ -15,32 +16,30 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Сотрудники (коды), статусы семафора, 9-box: видно только по своим магазинам
+    // Сотрудники и вакансии. Не-админ может менять только семафор и план своих магазинов.
     match /employees/{code} {
       allow read: if signedIn() && storeAllowed(resource.data.store);
       allow create, delete: if isAdmin();
-      allow update: if canEditRole() && storeAllowed(resource.data.store)
-                    && request.resource.data.store == resource.data.store;
+      allow update: if isAdmin()
+        || (canEdit() && storeAllowed(resource.data.store)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sem', 'plan', 'updatedAt']));
 
       // История статусов: только добавление, без правки и удаления
       match /history/{entry} {
-        allow read: if signedIn() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store);
-        allow create: if canEditRole() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store)
-                      && request.resource.data.by == request.auth.uid;
+        allow read: if signedIn() && storeAllowed(empStore(code));
+        allow create: if canEdit() && storeAllowed(empStore(code)) && request.resource.data.by == request.auth.uid;
         allow update, delete: if false;
       }
     }
 
-    // План «Между циклами»
-    match /plans/{code} {
-      allow read: if signedIn() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store);
-      allow write: if canEditRole() && storeAllowed(get(/databases/$(db)/documents/employees/$(code)).data.store);
+    // Служебное (соль для кодов) — только админ
+    match /meta/{id} {
+      allow read, write: if isAdmin();
     }
 
     // Журнал загрузок Excel (без ФИО)
     match /imports/{id} {
-      allow read: if isAdmin();
-      allow create: if isAdmin();
+      allow read, create: if isAdmin();
       allow update, delete: if false;
     }
   }
