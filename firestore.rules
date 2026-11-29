@@ -20,9 +20,12 @@ service cloud.firestore {
     match /employees/{code} {
       allow read: if signedIn() && storeAllowed(resource.data.store);
       allow create, delete: if isAdmin();
+      // Директор: семафор, план, должность и отдел своих сотрудников. HR BP ещё и перевод между своими магазинами.
       allow update: if isAdmin()
         || (canEdit() && storeAllowed(resource.data.store)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sem', 'plan', 'updatedAt']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sem', 'plan', 'role', 'dept', 'manual', 'updatedAt']))
+        || (signedIn() && me().role == 'hrbp' && storeAllowed(resource.data.store) && storeAllowed(request.resource.data.store)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sem', 'plan', 'role', 'dept', 'store', 'manual', 'updatedAt']));
 
       // История статусов: только добавление, без правки и удаления
       match /history/{entry} {

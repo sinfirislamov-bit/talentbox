@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=11';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=11';
+import { firebaseConfig } from './config.js?v=12';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=12';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -383,6 +383,7 @@ function renderPanel() {
   } else if (S.ptab === 'sem') {
     const s = e.sem || {}, h = S.hist[e.code];
     body = `<div class="facts"><div><b>${chip(s.status)}</b><span>Статус</span></div><div><b>${esc(fmt(s.date))}</b><span>Дата статуса</span></div><div><b>${esc(s.action || '—')}</b><span>Действие</span></div><div><b>${esc(s.comment || '—')}</b><span>Комментарий</span></div></div>
+      ${canEdit() ? jobForm(e) : ''}
       ${canEdit() ? `<form class="edit" data-form="sem">
         <div class="pills small">${SEM_CODES.map(k => `<label class="pillbtn ${s.status === k ? 'on' : ''}"><input type="radio" name="status" value="${k}" ${s.status === k ? 'checked' : ''}><b>${k}</b> ${esc(ST[k][0])}</label>`).join('')}</div>
         <div class="two"><label class="field"><span>Дата статуса</span><input type="date" name="date" value="${esc(s.date || '')}"></label>
@@ -390,7 +391,7 @@ function renderPanel() {
         <label class="field"><span>Действие</span><input name="action" value="${esc(s.action || '')}" placeholder="Например: разговор с директором до 01.12"></label>
         <label class="field"><span>Комментарий (без ФИО других людей)</span><input name="comment" value="${esc(s.comment || '')}"></label>
         <button class="btn" type="submit">Сохранить и записать в историю</button></form>` : ''}
-      <div class="lbl">История</div><div class="timeline">${!h ? '<p class="foot">Загружаю…</p>' : h.length ? h.map(x => `<div><i style="background:${(ST[x.to] || NONE)[3]}"></i><span><b>${esc(x.from ? x.from + ' → ' : '')}${esc(x.to || '—')} ${x.to && ST[x.to] ? '· ' + esc(ST[x.to][0]) : ''}</b><small>${esc(fmt(x.date))} · ${esc(x.source === 'import' ? 'загрузка Excel' : x.byEmail || '')}${x.note ? ' · ' + esc(x.note) : ''}</small></span></div>`).join('') : '<p class="foot">Изменений пока нет.</p>'}</div>`;
+      <div class="lbl">История</div><div class="timeline">${!h ? '<p class="foot">Загружаю…</p>' : h.length ? h.map(x => x.type === 'job' ? `<div><i style="background:#2b2a27"></i><span><b>${esc(x.field)}: ${esc(x.from || '—')} → ${esc(x.to || '—')}</b><small>${esc(fmt(x.date))} · ${esc(x.byEmail || '')}${x.note ? ' · ' + esc(x.note) : ''}</small></span></div>` : `<div><i style="background:${(ST[x.to] || NONE)[3]}"></i><span><b>${esc(x.from ? x.from + ' → ' : '')}${esc(x.to || '—')} ${x.to && ST[x.to] ? '· ' + esc(ST[x.to][0]) : ''}</b><small>${esc(fmt(x.date))} · ${esc(x.source === 'import' ? 'загрузка Excel' : x.byEmail || '')}${x.note ? ' · ' + esc(x.note) : ''}</small></span></div>`).join('') : '<p class="foot">Изменений пока нет.</p>'}</div>`;
     if (!h) loadHistory(e.code).then(() => S.sel === e.code && renderPanel()).catch(() => { S.hist[e.code] = []; renderPanel(); });
   } else {
     const p = planOf(e), dis = canEdit() ? '' : 'disabled';
@@ -405,6 +406,43 @@ function renderPanel() {
   }
   el.innerHTML = `<div class="ph"><div><div class="pn">${esc(label(e))}</div><small>${esc(e.role)} · ${esc(e.store)}${e.dept ? ' · ' + esc(e.dept) : ''}${S.showNames && nameOf(e) ? ' · ' + esc(e.code) : ''}</small></div>${gate}<button class="x" data-act="close" aria-label="Закрыть">✕</button></div>
     <div class="pills small">${tabs.map(([k, l]) => `<button class="pillbtn ${S.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div>${body}`;
+}
+
+const canMove = () => ['admin', 'hrbp'].includes(profile?.role);
+function jobForm(e) {
+  const roles = uniq(S.data.map(x => x.role)), depts = uniq(S.data.map(x => x.dept));
+  const stores = profile.role === 'admin' ? uniq(S.data.map(x => x.store)) : uniq([e.store, ...(profile.stores || [])]);
+  return `<details class="jobedit"${S.jobOpen === e.code ? ' open' : ''}><summary>Должность, отдел${canMove() ? ', магазин' : ''}${e.manual ? ' · изменено вручную' : ''}</summary>
+    <form class="edit" data-form="job">
+      <label class="field"><span>Должность</span><input name="role" list="dl-roles" value="${esc(e.role)}" required></label>
+      <div class="two"><label class="field"><span>Отдел</span><input name="dept" list="dl-depts" value="${esc(e.dept || '')}"></label>
+      ${canMove() ? `<label class="field"><span>Магазин</span><select name="store">${stores.map(x => `<option ${x === e.store ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : `<label class="field"><span>Магазин</span><input value="${esc(e.store)}" disabled></label>`}</div>
+      <label class="field"><span>С какой даты</span><input type="date" name="date" value="${today()}"></label>
+      <label class="field"><span>Комментарий</span><input name="note" placeholder="Например: повышение по итогам Talent Review"></label>
+      <datalist id="dl-roles">${roles.map(x => `<option value="${esc(x)}">`).join('')}</datalist><datalist id="dl-depts">${depts.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <button class="btn" type="submit">Сохранить и записать в историю</button>
+      <p class="foot">Ручная правка не затрётся следующей загрузкой Excel.</p></form></details>`;
+}
+
+async function saveJob(form) {
+  const e = S.data.find(x => x.code === S.sel); if (!e) return;
+  const fd = new FormData(form), norm = v => String(v || '').replace(/\s+/g, ' ').trim();
+  const next = { role: norm(fd.get('role')) || e.role, dept: norm(fd.get('dept')), store: canMove() ? norm(fd.get('store')) || e.store : e.store };
+  const labels = { role: 'Должность', dept: 'Отдел', store: 'Магазин' };
+  const changed = Object.keys(next).filter(k => (e[k] || '') !== next[k]);
+  if (!changed.length) return toast('Ничего не изменилось');
+  const date = fd.get('date') || today(), note = norm(fd.get('note'));
+  const ref = fb.doc(db, 'employees', e.code);
+  const manual = { ...(e.manual || {}) }; changed.forEach(k => { manual[k] = date; });
+  const upd = { manual, updatedAt: fb.serverTimestamp() }; changed.forEach(k => { upd[k] = next[k]; });
+  try {
+    const batch = fb.writeBatch(db);
+    batch.update(ref, upd);
+    changed.forEach(k => batch.set(fb.doc(fb.collection(ref, 'history')), { type: 'job', field: labels[k], from: e[k] || '', to: next[k], date, note, source: 'manual', by: profile.uid, byEmail: profile.email, at: fb.serverTimestamp() }));
+    await batch.commit();
+    changed.forEach(k => { e[k] = next[k]; }); e.manual = manual; delete S.hist[e.code]; S.jobOpen = null;
+    toast(changed.map(k => labels[k]).join(', ') + ': сохранено'); render();
+  } catch (err) { toast('Не удалось сохранить: ' + (err.code || err.message)); }
 }
 
 async function saveSem(form) {
@@ -500,9 +538,12 @@ async function upload() {
     const ops = [];
     for (const r of I.ds.records) {
       const ref = fb.doc(db, 'employees', r.code);
-      const data = { code: r.code, kind: r.kind, store: r.store, region: r.region, role: r.role, updatedAt: fb.serverTimestamp() };
+      const old = have.get(r.code), man = old?.manual || {};
+      const data = { code: r.code, kind: r.kind, region: r.region, updatedAt: fb.serverTimestamp() };
+      if (!man.store) data.store = r.store;
+      if (!man.role) data.role = r.role;
       if (r.name) data.name = r.name;
-      if (r.dept || !have.has(r.code)) data.dept = r.dept;
+      if (!man.dept && (r.dept || !old)) data.dept = r.dept;
       if (r.sem) data.sem = r.sem;
       if (r.tm) data.tm = r.tm;
       if (r.tm) data.next = r.next || null;
@@ -575,7 +616,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('submit', ev => {
   const f = ev.target.dataset.form; if (!f) return;
-  ev.preventDefault(); f === 'sem' ? saveSem(ev.target) : savePlan(ev.target);
+  ev.preventDefault(); f === 'sem' ? saveSem(ev.target) : f === 'job' ? saveJob(ev.target) : savePlan(ev.target);
 });
 
 boot();
