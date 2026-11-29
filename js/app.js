@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=14';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=14';
+import { firebaseConfig } from './config.js?v=15';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=15';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -288,7 +288,7 @@ function vToday() {
       ${kpi('Оценено в 9-box', T.length, '', `из ${P.length} сотрудников`)}
       ${kpi('Gate не пройден', pct(T.filter(e => !e.tm.gate).length, T.length), '%', `${T.filter(e => !e.tm.gate).length} чел · succession заморожен`, 'rust')}
     </div>
-    <div class="g21">${card('Семафор по магазинам', 'весь семафор', storeBars() + `<div class="legend">${SEM_CODES.filter(k => k !== 'X').map(k => `<span>${dot(k)}${esc(ST[k][0].toLowerCase())}</span>`).join('')}</div>`, 'semafor')}
+    <div class="g21">${card('Семафор по магазинам', 'весь семафор', storeBars() + `<div class="semtiles">${SEM_CODES.filter(k => k !== 'X').map(k => `<button data-semf="${k}"><b>${positions().filter(e => curSem(e) === k).length}${dot(k)}</b><small>${esc(ST[k][0].toLowerCase())}</small></button>`).join('')}</div>`, 'semafor')}
       ${card('Требует реакции', 'план', urgentList(7), 'cycle')}</div>
     <div class="g3">${card('Вакансии по сроку открытия', '', vacBuckets())}
       ${card('9-box', 'матрица', mini9(P), 'ninebox')}
@@ -600,13 +600,14 @@ function confirmWipe() { if (Date.now() - wipeArmed < 5000) return true; wipeArm
 
 // ---------------- События ----------------
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-open],[data-go],[data-act],[data-quad],[data-quad9],[data-store],[data-mode],[data-ptab],[data-sort]');
+  const t = ev.target.closest('[data-open],[data-go],[data-act],[data-quad],[data-quad9],[data-store],[data-mode],[data-ptab],[data-sort],[data-semf]');
   if (!t || !$('app').contains(t) && !$('panel').contains(t)) return;
   if (t.dataset.act === 'close' || t.id === 'scrim') { S.sel = null; return renderPanel(); }
   if (t.dataset.open) { S.sel = t.dataset.open; if (t.dataset.ptab) S.ptab = t.dataset.ptab; else if (!S.ptab) S.ptab = 'sem'; return render(); }
   if (t.dataset.ptab && $('panel').contains(t)) { S.ptab = t.dataset.ptab; return renderPanel(); }
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.sort) { const k = t.dataset.sort; S.sort = S.sort?.k === k ? { k, dir: -S.sort.dir } : { k, dir: k === 'name' || k === 'store' || k === 'role' || k === 'quad' ? 1 : -1 }; return render(); }
+  if (t.dataset.semf) { S.f = { q: '', region: '', store: '', role: '', quad: '', sem: t.dataset.semf }; return go('people'); }
   if (t.dataset.quad9) { S.f.quad = t.dataset.quad9; return go('ninebox'); }
   if (t.dataset.quad) { S.f.quad = S.f.quad === t.dataset.quad ? '' : t.dataset.quad; return render(); }
   if (t.dataset.store) { if (S.view !== 'stores') { S.store = t.dataset.store; return go('stores'); } S.store = t.dataset.store; return render(); }
