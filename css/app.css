@@ -247,3 +247,18 @@ table.heat tr.total td{font-weight:600;border-top:1px solid rgba(43,42,39,.2);cu
 .twopane section>.lbl:first-of-type{margin-top:14px}
 .twopane .list.rows{padding:2px 16px}
 .twopane .matrix{gap:4px}
+
+/* ---- вход: марка, автозаполнение, ожидание ---- */
+.brand{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+.field input:-webkit-autofill,.field input:-webkit-autofill:hover,.field input:-webkit-autofill:focus{
+  -webkit-box-shadow:0 0 0 40px #fbfbf8 inset;box-shadow:0 0 0 40px #fbfbf8 inset;-webkit-text-fill-color:var(--ink);caret-color:var(--ink);transition:background-color 9999s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.btn.loading{cursor:progress;opacity:1}
+.btn.loading::before{content:'';width:16px;height:16px;border-radius:50%;border:2px solid rgba(244,243,238,.35);border-top-color:var(--paper);animation:tbSpin .8s linear infinite}
+.btn.loading span{animation:tbPulse 1.4s ease-in-out infinite}
+.login[aria-busy="true"] .field{opacity:.6;transition:opacity .2s}
+@keyframes tbSpin{to{transform:rotate(360deg)}}
+@keyframes tbPulse{50%{opacity:.55}}
+.skel{border-radius:20px;background:linear-gradient(100deg,rgba(255,255,255,.35) 30%,rgba(255,255,255,.75) 50%,rgba(255,255,255,.35) 70%) 0 0/300% 100%;border:1px solid rgba(255,255,255,.7);animation:tbShimmer 1.3s ease-in-out infinite}
+@keyframes tbShimmer{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion: reduce){.btn.loading::before{animation:tbSpin 1.6s linear infinite!important}}

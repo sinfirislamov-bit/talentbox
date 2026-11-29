@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=13';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=13';
+import { firebaseConfig } from './config.js?v=14';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=14';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,8 +48,17 @@ let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
 
 // ---------------- Вход ----------------
+function busy(on, text) {
+  const b = $('loginBtn');
+  b.classList.toggle('loading', !!on); b.disabled = !!on;
+  b.querySelector('span').textContent = on ? (text || 'Входим…') : 'Войти';
+  $('loginForm').setAttribute('aria-busy', on ? 'true' : 'false');
+  for (const id of ['email', 'password']) $(id).readOnly = !!on;
+}
+
 async function boot() {
   if (!configured) { $('setupMsg').hidden = false; $('loginBtn').disabled = true; $('resetBtn').disabled = true; return; }
+  busy(true, 'Подключаюсь…');
   const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const [{ initializeApp }, A, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
   const app = initializeApp(firebaseConfig);
@@ -59,20 +68,22 @@ async function boot() {
 }
 
 async function onUser(user) {
-  if (!user) { profile = null; show('login'); return; }
+  if (!user) { profile = null; busy(false); show('login'); return; }
+  busy(true, 'Загружаю профиль…');
   try {
     const snap = await fb.getDoc(fb.doc(db, 'users', user.uid));
-    if (!snap.exists() || !snap.data().role) { $('noAccessEmail').textContent = user.email; $('noAccessUid').value = user.uid; show('noAccess'); return; }
+    if (!snap.exists() || !snap.data().role) { $('noAccessEmail').textContent = user.email; $('noAccessUid').value = user.uid; busy(false); show('noAccess'); return; }
     profile = { uid: user.uid, email: user.email, stores: [], ...snap.data() };
     startApp();
-  } catch (e) { msg('Не удалось загрузить профиль: ' + (e.code || e.message)); show('login'); }
+  } catch (e) { busy(false); msg('Не удалось загрузить профиль: ' + (e.code || e.message)); show('login'); }
 }
 
 $('loginForm').addEventListener('submit', async ev => {
-  ev.preventDefault(); msg(''); $('loginBtn').disabled = true;
-  try { await fb.signInWithEmailAndPassword(auth, $('email').value.trim(), $('password').value); }
-  catch (e) { msg(ERR_RU[e.code] || 'Не удалось войти: ' + e.code); }
-  finally { $('loginBtn').disabled = false; }
+  ev.preventDefault(); msg('');
+  if (!fb.signInWithEmailAndPassword) return;
+  busy(true, 'Входим…');
+  try { await fb.signInWithEmailAndPassword(auth, $('email').value.trim(), $('password').value); } // дальше кнопку ведёт onUser
+  catch (e) { busy(false); msg(ERR_RU[e.code] || 'Не удалось войти: ' + e.code); }
 });
 $('resetBtn').addEventListener('click', async () => {
   const email = $('email').value.trim();
@@ -126,11 +137,18 @@ async function startApp() {
   $('meLine').textContent = profile.email + ' · ' + (ROLE_RU[profile.role] || profile.role);
   document.querySelectorAll('[data-admin]').forEach(el => el.hidden = profile.role !== 'admin');
   document.querySelectorAll('#nav [data-view]').forEach(b => b.onclick = () => go(b.dataset.view));
-  show('app');
-  $('view').innerHTML = '<p class="foot" style="margin:20px 8px">Загружаю данные…</p>';
+  show('app'); busy(false);
+  $('view').innerHTML = skeleton();
   try { await loadData(); } catch (e) { $('view').innerHTML = `<div class="msg err" style="margin-top:20px">Не удалось загрузить данные: ${esc(e.code || e.message)}. Проверьте, что правила Firestore опубликованы.</div>`; return; }
   const h = location.hash.slice(1);
   go(h in VIEWS ? h : (S.data.length ? 'today' : profile.role === 'admin' ? 'import' : 'today'));
+}
+
+// Мерцающая заготовка экрана, пока грузятся данные
+function skeleton() {
+  const blk = (h, c = '') => `<div class="skel ${c}" style="height:${h}px"></div>`;
+  return `<div class="skwrap" aria-label="Загружаю данные"><div class="skel" style="height:58px;width:320px;margin:0 8px 16px"></div>
+    <div class="kpis">${blk(128).repeat(6)}</div><div class="g21">${blk(300)}${blk(300)}</div><div class="g3">${blk(200).repeat(3)}</div></div>`;
 }
 
 function go(view) {

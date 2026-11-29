@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Talentbox</title>
-<link rel="stylesheet" href="css/app.css?v=13">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
+<link rel="stylesheet" href="css/app.css?v=14">
 </head>
 <body>
 <div class="blob a" aria-hidden="true"></div>
@@ -20,9 +24,8 @@
     <label class="field"><span>Email</span><input id="email" type="email" autocomplete="username" required></label>
     <label class="field"><span>Пароль</span><input id="password" type="password" autocomplete="current-password" required></label>
     <div id="loginMsg" class="msg" role="alert" hidden></div>
-    <button id="loginBtn" class="btn" type="submit">Войти</button>
+    <button id="loginBtn" class="btn" type="submit"><span>Войти</span></button>
     <button id="resetBtn" class="link" type="button">Забыли пароль?</button>
-    <p class="foot">Доступ выдаёт администратор. Самостоятельной регистрации нет.</p>
   </form>
 </main>
 
@@ -61,6 +64,6 @@
 <aside id="panel" class="panel" role="dialog" aria-label="Карточка сотрудника" hidden></aside>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script type="module" src="js/app.js?v=13"></script>
+<script type="module" src="js/app.js?v=14"></script>
 </body>
 </html>
