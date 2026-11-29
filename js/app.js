@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=10';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=10';
+import { firebaseConfig } from './config.js?v=11';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=11';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
