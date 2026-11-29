@@ -230,3 +230,20 @@ table.heat tr.total td{font-weight:600;border-top:1px solid rgba(43,42,39,.2);cu
 .jobedit{background:rgba(255,255,255,.55);border-radius:16px;padding:10px 14px}
 .jobedit summary{font-size:14px;font-weight:500;cursor:pointer;color:var(--ink)}
 .jobedit[open] summary{margin-bottom:10px}
+
+/* Магазины: одинаковые плитки слева и справа, общий внутренний отступ 16px */
+.twopane .kpi{height:128px;padding:14px 16px;border-radius:20px;justify-content:flex-start}
+.twopane .kpi small{margin-top:auto}
+.storelist{gap:10px}
+.storecard{width:100%;text-align:left;cursor:pointer;gap:6px}
+.storecard .ell{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.storecard .seg{height:6px}
+.storecard small{margin-top:auto}
+.storecard.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.storecard.on span,.storecard.on small,.storecard.on b{color:var(--paper)}
+.storecard.on small{opacity:.7}
+.twopane .kpis{margin-bottom:10px}
+.twopane .lbl{margin:16px 16px 8px}
+.twopane section>.lbl:first-of-type{margin-top:14px}
+.twopane .list.rows{padding:2px 16px}
+.twopane .matrix{gap:4px}

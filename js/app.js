@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=12';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=12';
+import { firebaseConfig } from './config.js?v=13';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=13';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -313,7 +313,7 @@ function vStores() {
   const depts = uniq(L.map(e => e.dept || 'Без отдела')).sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
   const v = act.filter(e => curSem(e) === 'V').length, T = P.filter(e => e.tm);
   return `<div class="twopane"><aside class="storelist">${stores.map(st => { const A = S.data.filter(e => e.store === st && e.sem && active(e)), vv = A.filter(e => curSem(e) === 'V').length;
-      return `<button class="glass ${st === S.store ? 'on' : ''}" data-store="${esc(st)}"><span class="sh"><b>${esc(st)}</b><em>${pct(A.length - vv, A.length)}<i>%</i></em></span>${segbar(A, true)}<small>${A.length} позиций · ${vv} вакансий</small></button>`; }).join('')}</aside>
+      return `<button class="kpi glass storecard ${st === S.store ? 'on' : ''}" data-store="${esc(st)}" title="${esc(st)}"><span class="ell">${esc(st)}</span><b>${pct(A.length - vv, A.length)}<i>%</i></b>${segbar(A, true)}<small>${A.length} поз. · ${vv} вак.</small></button>`; }).join('')}</aside>
     <section><div class="kpis k5">${kpi('Позиций', act.length, '', 'без уволенных')}${kpi('Вакансии', v, '', `укомплектованность ${pct(act.length - v, act.length)}%`, v ? 'rust' : '')}${kpi('CA', act.filter(e => curSem(e) === 'CA').length, '', 'вмешательство', 'rust')}${kpi('Онбординг', act.filter(e => curSem(e) === 'O').length, '', 'в новой роли')}${kpi('Gate НЕТ', T.filter(e => !e.tm.gate).length, '', `из ${T.length} оценённых`)}</div>
       <div class="lbl"><span>Штатная матрица · нажмите на строку, чтобы открыть карточку</span><span>${L.length}</span></div>
       <div class="matrix">${depts.map(d => { const items = L.filter(e => (e.dept || 'Без отдела') === d).sort((a, b) => (curSem(a) === 'X') - (curSem(b) === 'X'));
