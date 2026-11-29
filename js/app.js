@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=7';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=7';
+import { firebaseConfig } from './config.js?v=10';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=10';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,7 +34,7 @@ const configured = Object.values(firebaseConfig).every(Boolean);
 
 let auth, db, fb = {};
 let profile = null;
-const S = { view: 'today', data: [], loaded: false, sel: null, ptab: 'sem', hist: {}, f: { q: '', region: '', store: '', role: '', quad: '', sem: '' }, mode: 'priority', store: '', names: loadNames(), showNames: true, imp: null };
+const S = { sort: { k: '', dir: 1 }, view: 'today', data: [], loaded: false, sel: null, ptab: 'sem', hist: {}, f: { q: '', region: '', store: '', role: '', quad: '', sem: '' }, mode: 'priority', store: '', names: loadNames(), showNames: true, imp: null };
 
 function loadNames() { try { return JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); } catch { return {}; } }
 function saveNames(map) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(map)); } catch { /* хранилище недоступно */ } }
@@ -116,7 +116,7 @@ function filtered(list = S.data.filter(e => e.kind === 'person')) {
 
 // ---------------- Приложение ----------------
 const VIEWS = {
-  today: ['Сегодня', 'что требует внимания'], semafor: ['Семафор', 'статусы позиций по магазинам'], stores: ['Магазины', 'штатная матрица и история статусов'],
+  today: ['Сегодня', 'сводка по сети'], semafor: ['Семафор', 'статусы позиций по магазинам'], stores: ['Магазины', 'штатная матрица и история статусов'],
   ninebox: ['9-box', 'финальные оценки Talent Review'], people: ['Сотрудники', 'оценки и статусы семафора'], next: ['Next Me', 'кандидаты в преемники'],
   cycle: ['Между циклами', 'план сопровождения'], import: ['Загрузка Excel', 'файлы читаются только в этом браузере']
 };
@@ -187,90 +187,163 @@ function stats(list) {
   return `<div class="stats">${k.map(([v, t, c]) => `<div class="stat glass"><b class="${c || ''}">${v}</b><span>${t}</span></div>`).join('')}</div>`;
 }
 
+const LVN = { 'Н': 1, 'С': 2, 'В': 3 };
+const SORTS = {
+  name: e => label(e), store: e => e.store, role: e => e.role, perf: e => LVN[e.tm?.perf] || 0, pot: e => LVN[e.tm?.pot] || 0,
+  score: e => e.tm?.score ?? -1, quad: e => e.tm?.quad || '', gate: e => e.tm ? (e.tm.gate ? 2 : 1) : 0, sem: e => SEM_CODES.indexOf(curSem(e))
+};
+function sorted(list) {
+  const { k, dir } = S.sort || {}; if (!k) return list;
+  const f = SORTS[k];
+  return [...list].sort((a, b) => { const x = f(a), y = f(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ru')) * dir; });
+}
 function table(list, tall) {
   if (!list.length) return '<p class="foot" style="margin:12px 8px">Нет сотрудников по выбранным фильтрам.</p>';
-  return `<div class="glass tablebox"><div class="tscroll" style="max-height:${tall ? '70vh' : '420px'}"><table>
-    <thead><tr><th>Сотрудник</th><th>Магазин</th><th>Должность</th><th>Результат</th><th>Потенциал</th><th>Балл</th><th>9-box</th><th>Gate</th><th>Семафор</th></tr></thead>
-    <tbody>${list.map(e => `<tr data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}" tabindex="0">
+  const th = (k, t) => { const on = S.sort?.k === k; return `<th><button class="sortbtn ${on ? 'on' : ''}" data-sort="${k}">${t}${on ? (S.sort.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`; };
+  return `<div class="glass tablebox"><div class="tscroll" style="max-height:${tall ? '70vh' : '460px'}"><table>
+    <thead><tr>${th('name', 'Сотрудник')}${th('store', 'Магазин')}${th('role', 'Должность')}${th('perf', 'Результат')}${th('pot', 'Потенциал')}${th('score', 'Балл')}${th('quad', '9-box')}${th('gate', 'Gate')}${th('sem', 'Семафор')}</tr></thead>
+    <tbody>${sorted(list).map(e => `<tr data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}" tabindex="0">
       <td class="nm">${esc(label(e))}</td><td>${esc(e.store)}</td><td>${esc(e.role)}</td><td>${esc(LV[e.tm?.perf] || '—')}</td><td>${esc(LV[e.tm?.pot] || '—')}</td>
       <td>${e.tm?.score != null ? esc(e.tm.score.toFixed(2).replace('.', ',')) : '—'}</td><td>${esc(e.tm?.quad || '—')}</td>
       <td class="${e.tm ? (e.tm.gate ? 'green' : 'rust') : ''}">${e.tm ? (e.tm.gate ? 'Да' : 'НЕТ') : '—'}</td><td>${chip(curSem(e))}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 
-// --- экраны ---
-function vToday() {
-  const P = S.data.filter(e => e.kind === 'person' && active(e)), V = S.data.filter(e => curSem(e) === 'V');
-  const pos = S.data.filter(e => e.sem && active(e)).length, deficit = pos ? Math.round(V.length / pos * 100) : 0;
-  const urgent = [...S.data.filter(e => curSem(e) === 'CA'), ...V.filter(e => daysSince(e.sem?.date) > 60), ...P.filter(overdue)];
-  const tmP = P.filter(e => e.tm);
-  return `<div class="grid3">
-    <section><div class="lbl">Требует реакции · ${urgent.length}</div>
-      ${urgent.length ? urgent.slice(0, 12).map(e => `<button class="row glass" data-open="${esc(e.code)}">${dot(curSem(e))}<span class="grow"><b>${esc(label(e))}</b><small>${esc(e.store)} · ${esc(e.role)}${e.sem?.action ? ' · ' + esc(e.sem.action) : ''}</small></span><span class="meta">${curSem(e) === 'V' ? esc(daysSince(e.sem.date)) + ' дн' : overdue(e) && curSem(e) !== 'CA' ? 'сверка' : esc(curSem(e))}</span></button>`).join('') : '<p class="foot">Срочного нет.</p>'}
-    </section>
-    <section><div class="lbl">Семафор</div>
-      <div class="hero glass"><div class="ht">Дефицит по сети</div><div class="hn"><span>Позиций <b>${pos}</b></span><span>Вакансий <b>${V.length}</b></span><em>${deficit}<i>%</i></em></div>${segbar(S.data.filter(e => e.sem && active(e)))}</div>
-      <button class="btn ghost" data-go="semafor">Открыть семафор</button>
-    </section>
-    <section><div class="lbl">Таланты</div>
-      <div class="hero glass"><div class="ht">Gate не пройден</div><div class="hn"><span>Оценено <b>${tmP.length}</b></span><em>${tmP.filter(e => !e.tm.gate).length}<i>чел</i></em></div></div>
-      <div class="list glass">
-        <button data-go="ninebox"><span>Красная зона 9-box</span><b class="rust">${tmP.filter(e => RED.has(e.tm.quad)).length}</b></button>
-        <button data-go="people"><span>Высокий потенциал</span><b>${tmP.filter(e => e.tm.pot === 'В').length}</b></button>
-        <button data-go="next"><span>Next Me</span><b>${P.filter(e => cat(e).next).length}</b></button>
-        <button data-go="cycle"><span>Сверка просрочена</span><b class="rust">${P.filter(overdue).length}</b></button>
-      </div>
-    </section></div>`;
+// --- аналитические блоки ---
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const PROFILES = [
+  ['HiPo', ['Звезда'], 3, 7, '#5fa88f'], ['Hidden Gem', ['Загадка', 'Растущая звезда'], 10, 15, '#9fbfda'],
+  ['HiPro', ['Высокоэффективный', 'Профи'], 8, 12, '#a3d0bf'], ['Core', ['Основа команды', 'Эффективный', 'Неэффективный', 'Дилемма'], 50, 60, '#d9d6cd']
+];
+const kpi = (lbl, val, unit, sub, cls = '') => `<div class="kpi glass"><span>${lbl}</span><b class="${cls}">${val}<i>${unit || ''}</i></b><small>${sub || ''}</small></div>`;
+const card = (title, extra, inner, go) => `<section class="card glass"><div class="ct"><b>${title}</b>${go ? `<button class="link" data-go="${go}">${extra || 'открыть'} →</button>` : `<span>${extra || ''}</span>`}</div>${inner}</section>`;
+const people = () => S.data.filter(e => e.kind === 'person' && active(e));
+const positions = () => S.data.filter(e => e.sem && active(e));
+
+function profileBlock(list) {
+  const T = list.filter(e => e.tm?.quad), n = T.length;
+  return `<div class="hrows">${PROFILES.map(([name, quads, lo, hi, c]) => { const k = T.filter(e => quads.includes(e.tm.quad)).length, p = pct(k, n), out = n && (p < lo || p > hi);
+    return `<div class="hrow"><span>${name}</span><span class="track"><span class="norm" style="left:${lo}%;width:${hi - lo}%"></span><span class="fill" style="width:${p}%;background:${c}"></span></span><b class="${out ? 'rust' : ''}">${p}%</b><small>${k} · норма ${lo}–${hi}%</small></div>`; }).join('')}</div>`;
 }
 
-function segbar(list) {
+function mini9(list) {
+  const T = list.filter(e => e.tm?.quad), max = Math.max(1, ...QUADS.flat().map(q => T.filter(e => e.tm.quad === q).length));
+  return `<div class="mini9">${QUADS.map((row, i) => row.map((q, j) => { const k = T.filter(e => e.tm.quad === q).length;
+    return `<button data-quad9="${esc(q)}" style="background:${ZBG[ZONE[i][j]]}" class="${k ? '' : 'zero'}" title="${esc(q)}"><b>${k}</b><small>${esc(q)}</small></button>`; }).join('')).join('')}</div>
+    <div class="axes"><span>↑ потенциал</span><span>результат →</span></div>`;
+}
+
+function vacBuckets() {
+  const V = S.data.filter(e => curSem(e) === 'V'), B = [['до 30 дн', d => d < 30], ['30–60', d => d >= 30 && d < 60], ['60–90', d => d >= 60 && d < 90], ['90+ дн', d => d >= 90]];
+  const rows = B.map(([t, f]) => [t, V.filter(e => e.sem.date && f(daysSince(e.sem.date))).length]);
+  rows.push(['без даты', V.filter(e => !e.sem.date).length]);
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return `<div class="hrows">${rows.map(([t, k], i) => `<div class="hrow"><span>${t}</span><span class="track"><span class="fill" style="width:${k / max * 100}%;background:${i >= 2 && i < 4 ? '#e3a48c' : '#e9c77f'}"></span></span><b>${k}</b><small></small></div>`).join('')}</div>`;
+}
+
+function storeBars() {
+  const stores = uniq(positions().map(e => e.store));
+  return `<div class="sbars">${stores.map(st => { const L = positions().filter(e => e.store === st), v = L.filter(e => curSem(e) === 'V').length, ca = L.filter(e => curSem(e) === 'CA').length;
+    return `<button data-store="${esc(st)}"><span class="sn"><b>${esc(st)}</b><small>${L.length} поз. · ${v} вак.${ca ? ' · CA ' + ca : ''}</small></span>${segbar(L, true)}<em class="${pct(L.length - v, L.length) < 75 ? 'rust' : ''}">${pct(L.length - v, L.length)}%</em></button>`; }).join('')}</div>`;
+}
+
+function urgentList(limit) {
+  const P = people(), V = S.data.filter(e => curSem(e) === 'V');
+  const items = [...S.data.filter(e => curSem(e) === 'CA'), ...V.filter(e => daysSince(e.sem?.date) > 60).sort((a, b) => daysSince(b.sem.date) - daysSince(a.sem.date)), ...P.filter(overdue)];
+  const seen = new Set(), U = items.filter(e => !seen.has(e.code) && seen.add(e.code));
+  if (!U.length) return '<p class="foot">Срочного нет.</p>';
+  return `<div class="list rows2">${U.slice(0, limit).map(e => `<button data-open="${esc(e.code)}">${dot(curSem(e))}<span class="grow"><b>${esc(label(e))}</b><small>${esc(e.store)} · ${esc(e.role)}${e.sem?.action ? ' · ' + esc(e.sem.action) : ''}</small></span><span class="meta ${curSem(e) === 'CA' || daysSince(e.sem?.date) > 90 ? 'rust' : ''}">${curSem(e) === 'V' ? esc(daysSince(e.sem.date)) + ' дн' : curSem(e) === 'CA' ? 'CA' : 'сверка'}</span></button>`).join('')}</div>
+    ${U.length > limit ? `<p class="foot">и ещё ${U.length - limit}</p>` : ''}`;
+}
+
+// --- экраны ---
+function vToday() {
+  const P = people(), POS = positions(), V = POS.filter(e => curSem(e) === 'V'), T = P.filter(e => e.tm);
+  const vd = V.filter(e => e.sem.date).map(e => daysSince(e.sem.date)), avg = vd.length ? Math.round(vd.reduce((a, b) => a + b, 0) / vd.length) : 0;
+  const prio = P.filter(e => Object.values(cat(e)).some(Boolean));
+  const ps = st => prio.filter(e => (planOf(e).status || 'Не начато') === st).length;
+  const NX = P.filter(e => cat(e).next), ready = NX.filter(e => /ready now|готов/i.test(e.next?.ready || '')).length;
+  return `<div class="kpis">
+      ${kpi('Укомплектованность', pct(POS.length - V.length, POS.length), '%', `${POS.length - V.length} из ${POS.length} позиций`, pct(POS.length - V.length, POS.length) < 75 ? 'rust' : '')}
+      ${kpi('Вакансии', V.length, '', vd.length ? `открыты в среднем ${avg} дн` : 'без дат открытия')}
+      ${kpi('Вмешательство (CA)', POS.filter(e => curSem(e) === 'CA').length, '', 'нужен разговор или решение', 'rust')}
+      ${kpi('Онбординг', POS.filter(e => curSem(e) === 'O').length, '', 'в новой роли или магазине')}
+      ${kpi('Оценено в 9-box', T.length, '', `из ${P.length} сотрудников`)}
+      ${kpi('Gate не пройден', pct(T.filter(e => !e.tm.gate).length, T.length), '%', `${T.filter(e => !e.tm.gate).length} чел · succession заморожен`, 'rust')}
+    </div>
+    <div class="g21">${card('Семафор по магазинам', 'весь семафор', storeBars() + `<div class="legend">${SEM_CODES.filter(k => k !== 'X').map(k => `<span>${dot(k)}${esc(ST[k][0].toLowerCase())}</span>`).join('')}</div>`, 'semafor')}
+      ${card('Требует реакции', 'план', urgentList(7), 'cycle')}</div>
+    <div class="g3">${card('Вакансии по сроку открытия', '', vacBuckets())}
+      ${card('9-box', 'матрица', mini9(P), 'ninebox')}
+      ${card('Профиль талантов', 'норма — серым', profileBlock(P))}</div>
+    <div class="g2">${card('Сопровождение между циклами', 'план', `<div class="hrows">${PLAN_STATUS.map(st => { const k = ps(st); return `<div class="hrow"><span>${st}</span><span class="track"><span class="fill" style="width:${pct(k, prio.length)}%;background:${st === 'Не начато' ? '#e3a48c' : st === 'Завершено' ? '#a3d0bf' : '#c6dcea'}"></span></span><b>${k}</b><small></small></div>`; }).join('')}</div>
+        <p class="foot">${prio.length} в приоритете · просрочена сверка: <b class="rust">${P.filter(overdue).length}</b> · PIP: ${P.filter(e => planOf(e).pip).length}</p>`, 'cycle')}
+      ${card('Next Me', 'кандидаты', `<div class="big2"><div><b>${NX.length}</b><small>в списке преемников</small></div><div><b>${ready}</b><small>готовы сейчас</small></div><div><b>${T.filter(e => e.tm.pot === 'В').length}</b><small>высокий потенциал</small></div></div>`, 'next')}</div>`;
+}
+
+function segbar(list, compact) {
   const n = list.length || 1, by = {};
   list.forEach(e => { const k = curSem(e) || '—'; by[k] = (by[k] || 0) + 1; });
   const keys = [...SEM_CODES, '—'].filter(k => by[k]);
-  return `<div class="seg">${keys.map(k => `<span style="width:${by[k] / n * 100}%;background:${(ST[k] || NONE)[3]}" title="${k}: ${by[k]}"></span>`).join('')}</div>
-    <div class="legend">${keys.map(k => `<span>${dot(k)}${k === '—' ? 'без статуса' : esc(ST[k][0].toLowerCase())} ${by[k]}</span>`).join('')}</div>`;
+  return `<div class="seg">${keys.map(k => `<span style="width:${by[k] / n * 100}%;background:${(ST[k] || NONE)[3]}" title="${k}: ${by[k]}"></span>`).join('')}</div>`
+    + (compact ? '' : `<div class="legend">${keys.map(k => `<span>${dot(k)}${k === '—' ? 'без статуса' : esc(ST[k][0].toLowerCase())} ${by[k]}</span>`).join('')}</div>`);
 }
 
 function vSemafor() {
   const stores = uniq(S.data.filter(e => e.sem).map(e => e.store));
+  const cols = SEM_CODES;
+  const all = S.data.filter(e => e.sem);
+  const max = Math.max(1, ...stores.flatMap(st => cols.map(k => all.filter(e => e.store === st && curSem(e) === k).length)));
+  const cell = (L, k) => { const n = L.filter(e => curSem(e) === k).length; return `<td class="hc" style="background:${n ? ST[k][1] : 'transparent'};color:${n ? ST[k][2] : '#b5b2a8'};opacity:${n ? 0.55 + 0.45 * n / max : 1}">${n || '·'}</td>`; };
+  const row = (name, L, store) => { const act = L.filter(active), v = act.filter(e => curSem(e) === 'V').length;
+    return `<tr ${store ? `data-store="${esc(store)}"` : 'class="total"'}><td class="nm">${esc(name)}</td><td>${act.length}</td>${cols.map(k => cell(L, k)).join('')}<td class="${pct(act.length - v, act.length) < 75 ? 'rust' : ''}"><b>${pct(act.length - v, act.length)}%</b></td></tr>`; };
   const V = S.data.filter(e => curSem(e) === 'V').sort((a, b) => (daysSince(b.sem.date) || 0) - (daysSince(a.sem.date) || 0));
-  return `<div class="split"><section class="cards2">${stores.map(st => {
-    const L = S.data.filter(e => e.store === st && e.sem && active(e)), v = L.filter(e => curSem(e) === 'V').length, x = S.data.filter(e => e.store === st && curSem(e) === 'X').length;
-    return `<button class="scard glass" data-store="${esc(st)}"><span class="sh"><b>${esc(st)}</b><em>${L.length ? Math.round(v / L.length * 100) : 0}<i>%</i></em></span><small>${L.length} позиций · ${v} вакансий${x ? ' · уволено ' + x : ''} · дефицит</small>${segbar(L)}</button>`;
-  }).join('')}</section>
-  <aside class="side"><div class="lbl">Вакансии по сроку</div>${V.map(e => `<button class="row glass" data-open="${esc(e.code)}">${dot('V')}<span class="grow"><b>${esc(e.role)}</b><small>${esc(e.store)} · ${esc(e.dept)}${e.sem.comment ? ' · ' + esc(e.sem.comment) : ''}</small></span><span class="meta ${daysSince(e.sem.date) > 60 ? 'rust' : ''}">${e.sem.date ? esc(daysSince(e.sem.date)) + ' дн' : 'нет даты'}</span></button>`).join('') || '<p class="foot">Вакансий нет.</p>'}
-    <div class="lbl" style="margin-top:14px">Что значат статусы</div><div class="list glass">${SEM_CODES.map(k => `<div><span>${dot(k)}<b>${k}</b> ${esc(ST[k][0])}</span></div>`).join('')}</div></aside></div>`;
+  const CA = S.data.filter(e => curSem(e) === 'CA');
+  return `<div class="glass tablebox"><div class="tscroll"><table class="heat"><thead><tr><th>Магазин</th><th>Позиций</th>${cols.map(k => `<th title="${esc(ST[k][0])}">${k}<small>${esc(ST[k][0])}</small></th>`).join('')}<th>Укомпл.</th></tr></thead>
+    <tbody>${stores.map(st => row(st, all.filter(e => e.store === st), st)).join('')}${row('Итого', all)}</tbody></table></div></div>
+    <p class="foot" style="margin:8px 8px 18px">Клик по магазину открывает его штат. Уволенные (X) не входят в позиции и укомплектованность.</p>
+    <div class="g2">${card('Вакансии по сроку · ' + V.length, '', V.length ? `<div class="list rows2">${V.map(e => `<button data-open="${esc(e.code)}">${dot('V')}<span class="grow"><b>${esc(e.role)}</b><small>${esc(e.store)} · ${esc(e.dept)}${e.sem.comment ? ' · ' + esc(e.sem.comment) : ''}</small></span><span class="meta ${daysSince(e.sem.date) > 60 ? 'rust' : ''}">${e.sem.date ? esc(daysSince(e.sem.date)) + ' дн' : 'нет даты'}</span></button>`).join('')}</div>` : '<p class="foot">Вакансий нет.</p>')}
+      ${card('Вмешательство (CA) · ' + CA.length, '', CA.length ? `<div class="list rows2">${CA.map(e => `<button data-open="${esc(e.code)}">${dot('CA')}<span class="grow"><b>${esc(label(e))}</b><small>${esc(e.store)} · ${esc(e.role)}${e.sem.action ? ' · ' + esc(e.sem.action) : ''}</small></span><span class="meta">${esc(fmt(e.sem.date))}</span></button>`).join('')}</div>` : '<p class="foot">Таких сейчас нет.</p>')}</div>`;
 }
 
 function vStores() {
   const stores = uniq(S.data.map(e => e.store));
   if (!S.store || !stores.includes(S.store)) S.store = stores[0];
-  const L = S.data.filter(e => e.store === S.store && e.sem);
-  const depts = uniq(L.map(e => e.dept || 'Без отдела'));
+  const L = S.data.filter(e => e.store === S.store && e.sem), act = L.filter(active), P = S.data.filter(e => e.store === S.store && e.kind === 'person' && active(e));
   const order = ['Store', 'Woman', 'Man', 'Kids', 'Shopfloor', 'Stockroom'];
-  depts.sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
-  return `<div class="pills">${stores.map(st => `<button class="pillbtn ${st === S.store ? 'on' : ''}" data-store="${esc(st)}">${esc(st)}</button>`).join('')}</div>
-    <div class="matrix">${depts.map(d => { const items = L.filter(e => (e.dept || 'Без отдела') === d);
-      items.sort((a, b) => (curSem(a) === 'X') - (curSem(b) === 'X'));
-      return `<div class="dept"><div class="lbl"><span>${esc(d)}</span><span>${items.length}</span></div><div class="list glass rows">${items.map(e => `<button data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm ${e.kind === 'vacancy' || curSem(e) === 'X' ? 'muted' : ''}">${esc(label(e))}</span><span class="pos">${esc(e.role)}${e.sem?.action || e.sem?.comment ? `<small>${esc(e.sem.action || e.sem.comment)}</small>` : ''}</span>${chip(curSem(e))}</button>`).join('')}</div></div>`; }).join('')}</div>`;
+  const depts = uniq(L.map(e => e.dept || 'Без отдела')).sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
+  const v = act.filter(e => curSem(e) === 'V').length, T = P.filter(e => e.tm);
+  return `<div class="twopane"><aside class="storelist">${stores.map(st => { const A = S.data.filter(e => e.store === st && e.sem && active(e)), vv = A.filter(e => curSem(e) === 'V').length;
+      return `<button class="glass ${st === S.store ? 'on' : ''}" data-store="${esc(st)}"><span class="sh"><b>${esc(st)}</b><em>${pct(A.length - vv, A.length)}<i>%</i></em></span>${segbar(A, true)}<small>${A.length} позиций · ${vv} вакансий</small></button>`; }).join('')}</aside>
+    <section><div class="kpis k5">${kpi('Позиций', act.length, '', 'без уволенных')}${kpi('Вакансии', v, '', `укомплектованность ${pct(act.length - v, act.length)}%`, v ? 'rust' : '')}${kpi('CA', act.filter(e => curSem(e) === 'CA').length, '', 'вмешательство', 'rust')}${kpi('Онбординг', act.filter(e => curSem(e) === 'O').length, '', 'в новой роли')}${kpi('Gate НЕТ', T.filter(e => !e.tm.gate).length, '', `из ${T.length} оценённых`)}</div>
+      <div class="lbl"><span>Штатная матрица · нажмите на строку, чтобы открыть карточку</span><span>${L.length}</span></div>
+      <div class="matrix">${depts.map(d => { const items = L.filter(e => (e.dept || 'Без отдела') === d).sort((a, b) => (curSem(a) === 'X') - (curSem(b) === 'X'));
+        return `<div class="dept"><div class="lbl"><span>${esc(d)}</span><span>${items.length}</span></div><div class="list glass rows">${items.map(e => `<button data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm ${e.kind === 'vacancy' || curSem(e) === 'X' ? 'muted' : ''}">${esc(label(e))}</span><span class="pos">${esc(e.role)}${e.sem?.action || e.sem?.comment ? `<small>${esc(e.sem.action || e.sem.comment)}</small>` : ''}</span>${chip(curSem(e))}</button>`).join('')}</div></div>`; }).join('')}</div></section></div>`;
 }
 
 function vNinebox() {
   const list = filtered();
   const grid = QUADS.map((row, i) => `<div class="axis">${['высокий потенциал', 'средний', 'низкий'][i]}</div>` + row.map((q, j) => {
-    const ppl = list.filter(e => e.tm?.quad === q), on = S.f.quad === q;
-    return `<button class="cell ${on ? 'on' : ''}" style="background:${ZBG[ZONE[i][j]]}" data-quad="${esc(q)}"><span class="ch"><b>${esc(q)}</b><em>${ppl.length}</em></span><span class="dots">${ppl.slice(0, 30).map(e => dot(curSem(e))).join('')}</span></button>`;
+    const ppl = list.filter(e => e.tm?.quad === q), on = S.f.quad === q, g = ppl.filter(e => !e.tm.gate).length;
+    return `<button class="cell ${on ? 'on' : ''}" style="background:${ZBG[ZONE[i][j]]}" data-quad="${esc(q)}"><span class="ch"><b>${esc(q)}</b><em>${ppl.length}</em></span><span class="dots">${ppl.slice(0, 30).map(e => dot(curSem(e))).join('')}</span>${g ? `<small class="rust">Gate НЕТ: ${g}</small>` : ''}</button>`;
   }).join('')).join('');
-  return filterBar() + stats(list) + `<div class="glass nine"><div class="ninegrid">${grid}<div></div><div class="axis x">низкий результат</div><div class="axis x">средний</div><div class="axis x">высокий →</div></div>
-    <div class="legend"><span><i class="sq" style="background:#b9dccb"></i>развитие</span><span><i class="sq" style="background:#ecd8a6"></i>направление</span><span><i class="sq" style="background:#ebbcab"></i>коррекция</span><span>· точки — статусы семафора</span></div></div>` + table(list.filter(e => e.tm), false);
+  const T = list.filter(e => e.tm);
+  return filterBar() + `<div class="g21">
+      <section class="glass nine"><div class="ninegrid">${grid}<div></div><div class="axis ax">низкий результат</div><div class="axis ax">средний</div><div class="axis ax">высокий →</div></div>
+      <div class="legend"><span><i class="sq" style="background:#b9dccb"></i>развитие</span><span><i class="sq" style="background:#ecd8a6"></i>направление</span><span><i class="sq" style="background:#ebbcab"></i>коррекция</span><span>· точки — статусы семафора</span></div></section>
+      <div class="stack">${card('Профиль команды', `${T.length} оценено`, profileBlock(list))}
+        ${card('Gate', '', `<div class="big2"><div><b class="rust">${T.filter(e => !e.tm.gate).length}</b><small>не прошли</small></div><div><b>${T.filter(e => !e.tm.integ).length}</b><small>целостность — нет</small></div><div><b>${T.filter(e => !e.tm.rel).length}</b><small>надёжность — нет</small></div></div>`)}
+        ${card('Красная зона', '', `<div class="big2"><div><b class="rust">${T.filter(e => RED.has(e.tm.quad)).length}</b><small>Эффективный, Неэффективный, Дилемма</small></div><div><b>${T.filter(e => e.tm.pot === 'В').length}</b><small>высокий потенциал</small></div></div>`)}</div></div>
+    <div class="lbl" style="margin-top:16px"><span>${S.f.quad ? 'Квадрат «' + esc(S.f.quad) + '»' : 'Все оценённые'}</span><span>${T.length}</span></div>` + table(T, false);
 }
 
 function vPeople() { const list = filtered(); return filterBar() + stats(list) + table(list, true); }
 
 function vNext() {
   const list = filtered().filter(e => cat(e).next);
+  const groups = [['Готовы сейчас', e => /ready now|готов/i.test(e.next.ready || '')], ['Готовность уточняется', e => e.next.ready && !/ready now|готов/i.test(e.next.ready)], ['Готовность не указана', e => !e.next.ready]];
   return filterBar() + `<p class="note glass">Список из блока «План преемственности» на листе 9Box. Попадание в список не означает подтверждённого назначения.</p>
-    <div class="cards2">${list.map(e => `<button class="ncard glass" data-open="${esc(e.code)}"><span class="sh"><b>${esc(label(e))}</b><span class="chip">${esc(e.tm?.quad || '')}</span></span><small>${esc(e.store)} · ${esc(e.role)}</small>
-      <span class="tgt">→ ${esc(e.next.target || 'целевая роль не указана')}</span><small>${esc(e.next.steps || e.next.advice || '')}</small><small class="green">${esc(e.next.ready || 'готовность не указана')}</small></button>`).join('') || '<p class="foot">Нет кандидатов по фильтрам.</p>'}</div>`;
+    ${groups.map(([t, f]) => [t, list.filter(f)]).filter(([, L]) => L.length).map(([t, L]) => `<div class="lbl"><span>${t}</span><span>${L.length}</span></div><div class="g3 cols">${L.map(e => `<button class="ncard glass" data-open="${esc(e.code)}"><span class="sh"><b>${esc(label(e))}</b><span class="chip">${esc(e.tm?.quad || '')}</span></span><small>${esc(e.store)} · ${esc(e.role)}</small>
+      <span class="tgt">→ ${esc(e.next.target || 'целевая роль не указана')}</span><small>${esc(e.next.steps || e.next.advice || '')}</small>${e.next.ready ? `<small class="green">${esc(e.next.ready)}</small>` : ''}</button>`).join('')}</div>`).join('') || '<p class="foot">Нет кандидатов по фильтрам.</p>'}`;
 }
 
 function vCycle() {
@@ -279,8 +352,10 @@ function vCycle() {
   const ok = e => { const c = cat(e); return ({ priority: Object.values(c).some(Boolean), all: true, gate: c.gate, red: c.red, ca: c.ca, pip: c.pip, hipo: c.hipo, next: c.next, overdue: overdue(e) })[S.mode]; };
   const list = base.filter(ok).sort((a, b) => prio(b) - prio(a) || label(a).localeCompare(label(b), 'ru'));
   const modes = [['priority', 'Приоритетные'], ['all', 'Все'], ['gate', 'Gate НЕТ'], ['red', 'Красная зона'], ['ca', 'Семафор CA'], ['pip', 'PIP'], ['hipo', 'Высокий потенциал'], ['next', 'Next Me'], ['overdue', 'Просрочена сверка']];
-  return filterBar() + `<div class="pills">${modes.map(([k, l]) => `<button class="pillbtn ${S.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
-    <div class="list glass rows cyc">${list.map(e => { const p = planOf(e); return `<button data-open="${esc(e.code)}" data-ptab="plan" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm">${esc(label(e))}<small>${esc(e.store)} · ${esc(e.role)}</small></span><span class="tags">${tags(e)}</span><span class="meta ${!p.status || p.status === 'Не начато' ? 'rust' : 'green'}">${esc(p.status || 'Не начато')}</span></button>`; }).join('') || '<p class="foot" style="padding:12px">Нет сотрудников по выбранным условиям.</p>'}</div>`;
+  const P = base.filter(e => Object.values(cat(e)).some(Boolean));
+  return filterBar() + `<div class="kpis">${kpi('В приоритете', P.length, '', 'Gate, красная зона, CA, HiPo, Next Me')}${kpi('Не начато', P.filter(e => (planOf(e).status || 'Не начато') === 'Не начато').length, '', 'план не открыт', 'rust')}${kpi('В работе', P.filter(e => planOf(e).status === 'В работе' || planOf(e).status === 'На контроле').length, '', 'в работе и на контроле')}${kpi('Завершено', P.filter(e => planOf(e).status === 'Завершено').length, '', 'цикл закрыт', 'green')}${kpi('Сверка просрочена', base.filter(overdue).length, '', 'дата сверки прошла', 'rust')}${kpi('PIP', base.filter(e => planOf(e).pip).length, '', 'назначен')}</div>
+    <div class="pills">${modes.map(([k, l]) => `<button class="pillbtn ${S.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
+    <div class="list glass rows cyc">${list.map(e => { const p = planOf(e); return `<button data-open="${esc(e.code)}" data-ptab="plan" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm">${esc(label(e))}<small>${esc(e.store)} · ${esc(e.role)}</small></span><span class="tags">${tags(e)}</span><span class="meta ${!p.status || p.status === 'Не начато' ? 'rust' : 'green'}">${esc(p.status || 'Не начато')}${p.followUp ? `<small>сверка ${esc(fmt(p.followUp))}</small>` : ''}</span></button>`; }).join('') || '<p class="foot" style="padding:12px">Нет сотрудников по выбранным условиям.</p>'}</div>`;
 }
 
 function tags(e) {
@@ -466,14 +541,16 @@ function confirmWipe() { if (Date.now() - wipeArmed < 5000) return true; wipeArm
 
 // ---------------- События ----------------
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-open],[data-go],[data-act],[data-quad],[data-store],[data-mode],[data-ptab]');
+  const t = ev.target.closest('[data-open],[data-go],[data-act],[data-quad],[data-quad9],[data-store],[data-mode],[data-ptab],[data-sort]');
   if (!t || !$('app').contains(t) && !$('panel').contains(t)) return;
   if (t.dataset.act === 'close' || t.id === 'scrim') { S.sel = null; return renderPanel(); }
   if (t.dataset.open) { S.sel = t.dataset.open; if (t.dataset.ptab) S.ptab = t.dataset.ptab; else if (!S.ptab) S.ptab = 'sem'; return render(); }
   if (t.dataset.ptab && $('panel').contains(t)) { S.ptab = t.dataset.ptab; return renderPanel(); }
   if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.sort) { const k = t.dataset.sort; S.sort = S.sort?.k === k ? { k, dir: -S.sort.dir } : { k, dir: k === 'name' || k === 'store' || k === 'role' || k === 'quad' ? 1 : -1 }; return render(); }
+  if (t.dataset.quad9) { S.f.quad = t.dataset.quad9; return go('ninebox'); }
   if (t.dataset.quad) { S.f.quad = S.f.quad === t.dataset.quad ? '' : t.dataset.quad; return render(); }
-  if (t.dataset.store) { if (S.view === 'semafor') { S.store = t.dataset.store; return go('stores'); } S.store = t.dataset.store; return render(); }
+  if (t.dataset.store) { if (S.view !== 'stores') { S.store = t.dataset.store; return go('stores'); } S.store = t.dataset.store; return render(); }
   if (t.dataset.mode) { S.mode = t.dataset.mode; return render(); }
   if (t.dataset.act === 'reset') { S.f = { q: '', region: '', store: '', role: '', quad: '', sem: '' }; return render(); }
   if (t.dataset.act === 'csv') return exportCsv();
