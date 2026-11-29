@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=16';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=16';
+import { firebaseConfig } from './config.js?v=17';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=17';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -333,8 +333,8 @@ function vStores() {
   const codes = SEM_CODES.filter(k => k !== 'X' && act.some(e => curSem(e) === k)), none = act.filter(e => !curSem(e)).length, gone = L.length - act.length;
   const tabs = `<div class="storetabs">${stores.map(st => { const A = S.data.filter(e => e.store === st && e.sem && active(e)), vv = A.filter(e => curSem(e) === 'V').length, p = pct(A.length - vv, A.length);
     return `<button class="storetab glass ${st === S.store ? 'on' : ''}" data-store="${esc(st)}" title="${esc(st)}"><span class="ell">${esc(st)}</span><span class="tv"><b class="${p < 75 && st !== S.store ? 'rust' : ''}">${p}<i>%</i></b><small>${A.length} поз. · ${vv} вак.</small></span>${segbar(A, true)}</button>`; }).join('')}</div>`;
-  const matrix = `<div class="matrix">${depts.map(d => { const items = L.filter(e => (e.dept || 'Без отдела') === d).sort((a, b) => (curSem(a) === 'X') - (curSem(b) === 'X'));
-    return `<div class="dept"><div class="lbl"><span>${esc(d)}</span><span>${items.length}</span></div><div class="list glass rows">${items.map(e => `<button data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm ${e.kind === 'vacancy' || curSem(e) === 'X' ? 'muted' : ''}">${esc(label(e))}</span><span class="pos">${esc(e.role)}${e.sem?.action || e.sem?.comment ? `<small>${esc(e.sem.action || e.sem.comment)}</small>` : ''}</span>${chip(curSem(e))}</button>`).join('')}</div></div>`; }).join('')}</div>`;
+  const matrix = `<section class="card glass smatrix"><div class="ct"><b>Штатная матрица</b><span>${L.length} поз. · строка открывает карточку</span></div>${depts.map(d => { const items = L.filter(e => (e.dept || 'Без отдела') === d).sort((a, b) => (curSem(a) === 'X') - (curSem(b) === 'X'));
+    return `<div class="sdept"><div class="dh"><span>${esc(d)}</span><span>${items.length}</span></div><div class="list rows">${items.map(e => `<button data-open="${esc(e.code)}" class="${S.sel === e.code ? 'sel' : ''}"><span class="nm ${e.kind === 'vacancy' || curSem(e) === 'X' ? 'muted' : ''}">${esc(label(e))}</span><span class="pos">${esc(e.role)}${e.sem?.action || e.sem?.comment ? `<small>${esc(e.sem.action || e.sem.comment)}</small>` : ''}</span>${chip(curSem(e))}</button>`).join('')}</div></div>`; }).join('')}</section>`;
   const max = Math.max(1, ...codes.map(k => act.filter(e => curSem(e) === k).length), none);
   const summary = `<section class="card glass">
       <div class="ct"><b>Укомплектованность</b><span>${act.length} поз.${gone ? ` · уволено ${gone}` : ''}</span></div>
@@ -344,7 +344,7 @@ function vStores() {
     </section>
     ${V.length ? card('Открытые вакансии', String(V.length), `<div class="vlist">${[...V].sort((a, b) => daysSince(b.sem.date) - daysSince(a.sem.date)).map(e => { const d = e.sem.date ? daysSince(e.sem.date) : null; return `<button data-open="${esc(e.code)}"><span class="grow"><b>${esc(e.role)}</b><small>${esc(e.dept || '')}</small></span><em class="${d > 60 ? 'rust' : ''}">${d == null ? '—' : d + ' дн'}</em></button>`; }).join('')}</div>`) : ''}
     ${card('Таланты', `${T.length} оценено`, T.length ? `<div class="big2"><div><b class="${T.some(e => !e.tm.gate) ? 'rust' : ''}">${T.filter(e => !e.tm.gate).length}</b><small>Gate НЕТ</small></div><div><b>${T.filter(e => e.tm.pot === 'В').length}</b><small>высокий потенциал</small></div><div><b>${P.filter(e => cat(e).next).length}</b><small>в Next Me</small></div></div>${profileBlock(P)}` : '<p class="foot">Оценок по магазину нет.</p>')}`;
-  return `${tabs}<div class="storepage"><section><div class="lbl"><span>Штатная матрица · нажмите на строку, чтобы открыть карточку</span><span>${L.length}</span></div>${matrix}</section><aside class="stack storeside">${summary}</aside></div>`;
+  return `${tabs}<div class="storepage"><div class="smain">${matrix}</div><aside class="stack storeside">${summary}</aside></div>`;
 }
 
 function vNinebox() {
