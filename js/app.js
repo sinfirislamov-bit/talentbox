@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=19';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=19';
+import { firebaseConfig } from './config.js?v=20';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=20';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -531,6 +531,7 @@ function vImport() {
     ${r.tmOnly.length ? `<details><summary>Есть в 9box, нет в семафоре: ${r.tmOnly.length}</summary><p class="foot">${r.tmOnly.map(esc).join(', ')}</p></details>` : ''}
     <p class="foot">В облако уйдут ФИО, статусы, оценки и Next Me. Каждый пользователь увидит только сотрудников своих магазинов.</p>
     <button class="btn" data-act="upload" ${I.busy ? 'disabled' : ''}>${I.busy ? 'Загружаю…' : 'Загрузить в облако'}</button></div>` : ''}
+  ${pendingNames().length ? `<div class="card glass report"><b>ФИО есть только в этом браузере: ${pendingNames().length}</b><p class="foot">Они загружены до того, как ФИО начали сохраняться в Firebase, поэтому в других браузерах и у коллег видны коды. Отправьте их в облако — повторно загружать Excel не нужно.</p><button class="btn" data-act="pushNames">Отправить ФИО в облако</button></div>` : ''}
   ${S.data.some(e => e.name) ? `<div class="card glass report"><b>ФИО в облаке: ${S.data.filter(e => e.name).length}</b><p class="foot">Если хранение ФИО в Firebase не согласуют, удалите их отсюда. Коды, статусы, оценки и история останутся; имена сохранятся только в этом браузере.</p><button class="btn ghost" data-act="wipeNames">Удалить ФИО из облака</button></div>` : ''}
   <p class="foot" style="margin:12px 8px 0">Можно загрузить один файл или оба. Повторная загрузка обновляет данные; смены статуса семафора автоматически попадают в историю.</p>`;
 }
@@ -606,6 +607,15 @@ async function upload() {
   } catch (err) { I.busy = false; I.error = 'Ошибка загрузки: ' + (err.code || err.message); render(); }
 }
 
+const pendingNames = () => S.data.filter(e => e.kind === 'person' && !e.name && S.names[e.code]);
+async function pushNames() {
+  const L = pendingNames(); if (!L.length) return;
+  try {
+    for (let i = 0; i < L.length; i += 400) { const b = fb.writeBatch(db); L.slice(i, i + 400).forEach(e => b.update(fb.doc(db, 'employees', e.code), { name: S.names[e.code] })); await b.commit(); }
+    L.forEach(e => { e.name = S.names[e.code]; }); toast('ФИО отправлены в облако: ' + L.length); render();
+  } catch (err) { toast('Не удалось отправить: ' + (err.code || err.message)); }
+}
+
 async function wipeNames() {
   const L = S.data.filter(e => e.name);
   if (!L.length || !confirmWipe()) return;
@@ -636,6 +646,7 @@ document.addEventListener('click', ev => {
   if (t.dataset.act === 'csv') return exportCsv();
   if (t.dataset.act === 'upload') return upload();
   if (t.dataset.act === 'wipeNames') return wipeNames();
+  if (t.dataset.act === 'pushNames') return pushNames();
 });
 $('scrim').addEventListener('click', () => { S.sel = null; renderPanel(); });
 document.addEventListener('keydown', ev => {
