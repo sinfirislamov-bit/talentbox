@@ -1,5 +1,5 @@
-import { firebaseConfig } from './config.js?v=18';
-import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=18';
+import { firebaseConfig } from './config.js?v=19';
+import { QUADS, SEM_CODES, parseSemaphore, parseTalent, buildDataset } from './parse.js?v=19';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,7 +39,18 @@ const S = { sort: { k: '', dir: 1 }, view: 'today', data: [], loaded: false, sel
 function loadNames() { try { return JSON.parse(localStorage.getItem(NAMES_KEY) || '{}'); } catch { return {}; } }
 function saveNames(map) { try { localStorage.setItem(NAMES_KEY, JSON.stringify(map)); } catch { /* хранилище недоступно */ } }
 const nameOf = e => e.name || S.names[e.code] || '';
-const label = e => e.kind === 'vacancy' ? 'Вакансия' : (S.showNames && nameOf(e)) || e.code;
+// «Имя Ф.»: в файлах обычно «Фамилия Имя», но встречается и «Имя Фамилия» — определяем фамилию по окончанию
+const SHORT_SUR = new Set(['ким', 'ли', 'пак', 'цой', 'тен', 'хан', 'юн', 'нам', 'шин', 'со']);
+const isSur = w => /(ова|ева|ёва|ина|ына|ая|ов|ев|ёв|ин|ын|ян|енко|ко|ский|цкий|ук|юк|ич|иди|ули|бек|бай|улы|қызы|кызы)$/i.test(w);
+function shortName(full) {
+  const w = String(full || '').trim().split(/\s+/).filter(Boolean);
+  if (w.length < 2) return w[0] || '';
+  let sur = w[0], first = w[1];
+  if (!SHORT_SUR.has(w[0].toLowerCase()) && (SHORT_SUR.has(w[1].toLowerCase()) || (isSur(w[1]) && !isSur(w[0])))) { sur = w[1]; first = w[0]; }
+  return `${first} ${sur[0].toUpperCase()}.`;
+}
+const fullLabel = e => e.kind === 'vacancy' ? 'Вакансия' : (S.showNames && nameOf(e)) || e.code;
+const label = e => e.kind === 'vacancy' ? 'Вакансия' : (S.showNames && nameOf(e) && shortName(nameOf(e))) || e.code;
 const canEdit = () => ['admin', 'hrbp', 'director'].includes(profile?.role);
 
 function show(id) { for (const s of ['login', 'noAccess', 'app']) $(s).hidden = s !== id; }
@@ -162,7 +173,7 @@ function render() {
   const [t, sub] = VIEWS[S.view];
   const hasNames = Object.keys(S.names).length > 0 || S.data.some(e => e.name);
   const head = `<div class="headrow"><div class="head">${esc(t)}<span>${esc(sub)}</span></div>
-    ${hasNames && S.view !== 'import' ? `<label class="switch"><input type="checkbox" data-act="names" ${S.showNames ? 'checked' : ''}> показывать ФИО</label>` : ''}</div>`;
+    ${hasNames && S.view !== 'import' ? `<label class="switch"><input type="checkbox" data-act="names" ${S.showNames ? 'checked' : ''}> показывать имена</label>` : ''}</div>`;
   let body;
   if (!S.data.length && S.view !== 'import') body = `<div class="card glass"><span class="pill">нет данных</span><p class="foot" style="margin:10px 0 0">${profile.role === 'admin' ? 'Загрузите семафор и 9box в разделе «Загрузка».' : 'Администратор ещё не загрузил данные по вашим магазинам.'}</p></div>`;
   else body = ({ today: vToday, semafor: vSemafor, stores: vStores, ninebox: vNinebox, people: vPeople, next: vNext, cycle: vCycle, import: vImport })[S.view]();
@@ -431,7 +442,7 @@ function renderPanel() {
       <div class="checks">${[['talkChecked', 'Обратная связь проведена'], ['planChecked', 'План согласован'], ['startedChecked', 'Действия начаты'], ['followChecked', 'Прогресс проверен'], ['pip', 'PIP назначен'], ['pool', 'Development pool']].map(([k, l]) => `<label><input type="checkbox" name="${k}" ${p[k] ? 'checked' : ''} ${dis}> ${l}</label>`).join('')}</div>
       ${canEdit() ? '<button class="btn" type="submit">Сохранить план</button>' : ''}</form>`;
   }
-  el.innerHTML = `<div class="ph"><div><div class="pn">${esc(label(e))}</div><small>${esc(e.role)} · ${esc(e.store)}${e.dept ? ' · ' + esc(e.dept) : ''}${S.showNames && nameOf(e) ? ' · ' + esc(e.code) : ''}</small></div>${gate}<button class="x" data-act="close" aria-label="Закрыть">✕</button></div>
+  el.innerHTML = `<div class="ph"><div><div class="pn">${esc(label(e))}</div><small>${S.showNames && nameOf(e) ? esc(nameOf(e)) + ' · ' : ''}${esc(e.role)} · ${esc(e.store)}${e.dept ? ' · ' + esc(e.dept) : ''}${S.showNames && nameOf(e) ? ' · ' + esc(e.code) : ''}</small></div>${gate}<button class="x" data-act="close" aria-label="Закрыть">✕</button></div>
     <div class="pills small">${tabs.map(([k, l]) => `<button class="pillbtn ${S.ptab === k ? 'on' : ''}" data-ptab="${k}">${l}</button>`).join('')}</div>${body}`;
 }
 
@@ -499,7 +510,7 @@ async function savePlan(form) {
 function exportCsv() {
   const list = filtered();
   const head = ['Сотрудник', 'Код', 'Регион', 'Магазин', 'Отдел', 'Должность', 'Результативность', 'Потенциал', 'Балл', '9-box', 'Gate', 'Семафор', 'Дата статуса', 'Статус плана', 'Следующая сверка', 'Следующее действие'];
-  const rows = list.map(e => [label(e), e.code, e.region, e.store, e.dept, e.role, LV[e.tm?.perf] || '', LV[e.tm?.pot] || '', e.tm?.score ?? '', e.tm?.quad || '', e.tm ? (e.tm.gate ? 'Да' : 'Нет') : '', curSem(e), e.sem?.date || '', planOf(e).status || '', planOf(e).followUp || '', planOf(e).nextAction || '']);
+  const rows = list.map(e => [fullLabel(e), e.code, e.region, e.store, e.dept, e.role, LV[e.tm?.perf] || '', LV[e.tm?.pot] || '', e.tm?.score ?? '', e.tm?.quad || '', e.tm ? (e.tm.gate ? 'Да' : 'Нет') : '', curSem(e), e.sem?.date || '', planOf(e).status || '', planOf(e).followUp || '', planOf(e).nextAction || '']);
   const csv = '﻿' + [head, ...rows].map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'talentbox_' + today() + '.csv';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
